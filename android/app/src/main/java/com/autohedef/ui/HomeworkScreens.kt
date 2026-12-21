@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +131,8 @@ private fun HomeworkList(store: HomeworkStore, version: Int) {
 
     val today = LocalDate.now(SITE_ZONE)
     val all = remember(version) { store.list }
-    val shown = all
+    val everything = past == 2
+    val shown = if (everything) AllHomeworkFilters.query.apply(all, today) else all
         .filter { Tracker.upcoming(it, today) == (past == 0) }
         .filter { stateFilter == null || it.state.name == stateFilter }
         .filter { courseFilter == null || it.course == courseFilter }
@@ -138,7 +140,7 @@ private fun HomeworkList(store: HomeworkStore, version: Int) {
 
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = past) {
-            listOf("Tarihi geçmeyenler", "Tarihi geçenler").forEachIndexed { i, title ->
+            listOf("Geçmeyenler", "Geçenler", "Tümü").forEachIndexed { i, title ->
                 Tab(selected = past == i, onClick = { past = i }, text = { Text(title, maxLines = 1) })
             }
         }
@@ -171,19 +173,23 @@ private fun HomeworkList(store: HomeworkStore, version: Int) {
                 }
                 if (store.error.isNotEmpty()) Text(store.error, color = MaterialTheme.colorScheme.error)
                 if (settings) HomeworkSettings(store, version)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Picker(
-                        stateFilter?.let { HwState.valueOf(it).label } ?: "Tüm durumlar",
-                        listOf<Pair<String?, String>>(null to "Tüm durumlar") +
-                            HwState.entries.map { it.name to "${it.emoji} ${it.label}" },
-                    ) { stateFilter = it }
-                    Picker(
-                        courseFilter ?: "Tüm dersler",
-                        listOf<Pair<String?, String>>(null to "Tüm dersler") +
-                            all.map { it.course }.distinct().sorted().map { it to it },
-                    ) { courseFilter = it }
+                if (everything) {
+                    AllHomeworkControls(all, today)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Picker(
+                            stateFilter?.let { HwState.valueOf(it).label } ?: "Tüm durumlar",
+                            listOf<Pair<String?, String>>(null to "Tüm durumlar") +
+                                HwState.entries.map { it.name to "${it.emoji} ${it.label}" },
+                        ) { stateFilter = it }
+                        Picker(
+                            courseFilter ?: "Tüm dersler",
+                            listOf<Pair<String?, String>>(null to "Tüm dersler") +
+                                all.map { it.course }.distinct().sorted().map { it to it },
+                        ) { courseFilter = it }
+                    }
+                    Text("${shown.size} ödev")
                 }
-                Text("${shown.size} ödev")
             }
             items(shown, key = { it.id }) { HomeworkCard(store, it, today) }
         }
@@ -191,7 +197,7 @@ private fun HomeworkList(store: HomeworkStore, version: Int) {
 }
 
 @Composable
-private fun <T> Picker(current: String, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
+fun <T> Picker(current: String, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton({ open = true }) { Text("$current ▾", maxLines = 1) }
@@ -271,6 +277,11 @@ private fun HomeworkCard(store: HomeworkStore, item: Homework, today: LocalDate)
         }
     }
 
+    // Açıklamayı ilk görüşte "Yeni" olmaktan çıkar.
+    LaunchedEffect(expanded, item.detail != null) {
+        if (expanded && item.detail != null && item.state == HwState.NEW) store.edit(item.id) { it.copy(state = HwState.SEEN) }
+    }
+
     Card(
         onClick = {
             expanded = !expanded
@@ -326,7 +337,7 @@ private fun HomeworkCard(store: HomeworkStore, item: Homework, today: LocalDate)
     }
 }
 
-private fun pickDate(context: Context, initial: LocalDate, onPick: (LocalDate) -> Unit) {
+fun pickDate(context: Context, initial: LocalDate, onPick: (LocalDate) -> Unit) {
     DatePickerDialog(
         context,
         { _, year, month, day -> onPick(LocalDate.of(year, month + 1, day)) },

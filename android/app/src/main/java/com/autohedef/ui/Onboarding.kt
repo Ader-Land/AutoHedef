@@ -154,7 +154,8 @@ private val PAGES = listOf(
             "Alttaki \"Ödevler\" bölümünde OkulSis bilginle giriş yaparsan ödevlerin listelenir.",
             "Yeni ödev 1-2 dakikada bir kontrol edilir; bu sırada sabit bir bildirim durur ve pil daha çok harcanır.",
             "Her ödeve kendi durumunu verirsin: Gördüm, Planladım, Başladım… Bunlar siteye gönderilmez.",
-            "Bir ödevi açınca öğretmene \"Görüldü\" yansır.",
+            "\"Tümü\" sekmesinde her ayrıntıda arayabilir, filtreleyip sıralayabilirsin.",
+            "Bunun için ödev detayları otomatik alınır; alınan her ödev öğretmene \"Görüldü\" yansır.",
         ),
     ),
     Page(

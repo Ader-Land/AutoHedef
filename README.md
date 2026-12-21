@@ -32,7 +32,8 @@ OkulSis hesabınla giriş yaparsan ödevlerin ayrı bir bölümde listelenir. **
 - Kendi durumların: Yeni, Gördüm, Planladım, Başladım, Ara verdim, Takıldım, Bitirdim, Teslim ettim, Düzeltmem lazım, Tamamlandı, Yapmayacağım
 - Yeni ödev, tarih değişikliği ve sonuç bildirimleri; teslim hatırlatmaları
 - 1–2 dakikada bir kontrol. Bunun için sabit bir bildirim durur ve **pil tüketimi belirgin artar**
-- Bir ödevin detayını açmak öğretmene "Görüldü" olarak yansır
+- **Tümü** sayfası: her alanda arama, çoklu filtreler, tarih aralıkları ve iki ölçütlü sıralama
+- Ödev detayları aramada bulunsun diye otomatik alınır (her kontrolde en fazla 5). **Alınan her ödev öğretmene "Görüldü" olarak yansır**
 
 ## Kurulum
 

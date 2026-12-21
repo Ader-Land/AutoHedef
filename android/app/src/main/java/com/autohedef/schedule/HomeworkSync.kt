@@ -3,17 +3,19 @@ package com.autohedef.schedule
 import android.content.Context
 import com.autohedef.data.HomeworkStore
 import com.autohedef.domain.HwChange
-import com.autohedef.domain.HwState
 import com.autohedef.domain.SITE_ZONE
 import com.autohedef.domain.Tracker
 import com.autohedef.notify.Notifier
 import com.autohedef.site.LoginException
 import com.autohedef.site.OkulSisClient
 import com.autohedef.site.SessionExpiredException
+import java.io.IOException
 import java.time.LocalDateTime
 
 /** Siteyle konuşan tek yer. Ağ işlemi yapar; ana iş parçacığında çağrılmamalı. */
 object HomeworkSync {
+    private const val DETAILS_PER_CHECK = 5
+
     /** Oturum yeniden kullanılır; her kontrolde giriş yapılmaz. */
     private var client: OkulSisClient? = null
 
@@ -38,7 +40,8 @@ object HomeworkSync {
         store.account = username to password
         store.error = ""
         store.tracking = true
-        sync(context)
+        // Giriş ekranı detayları beklemesin; sonraki kontrollerde alınır.
+        sync(context, details = false)
     }
 
     @Synchronized
@@ -48,7 +51,7 @@ object HomeworkSync {
     }
 
     @Synchronized
-    fun sync(context: Context) {
+    fun sync(context: Context, details: Boolean = true) {
         val store = HomeworkStore(context)
         if (store.account == null) return
         try {
@@ -65,6 +68,7 @@ object HomeworkSync {
             store.lastCheck = System.currentTimeMillis()
             store.failures = 0
             store.error = ""
+            if (details) fetchMissingDetails(store)
         } catch (e: LoginException) {
             // Yanlış şifreyle denemeyi sürdürmek hesabı kilitletebilir.
             client = null
@@ -80,6 +84,25 @@ object HomeworkSync {
         remind(context, store)
     }
 
+    /**
+     * Aramada açıklamalar da bulunsun diye eksik detayları azar azar alır. Alınan ödev sitede "Görüldü" olur,
+     * kendi durumu değişmez.
+     */
+    private fun fetchMissingDetails(store: HomeworkStore) {
+        // Sırayı karıştırmak, alınamayan bir ödevin diğerlerini bekletmesini önler.
+        store.list.filter { !it.removed && it.detail == null }.shuffled().take(DETAILS_PER_CHECK).forEach { item ->
+            Thread.sleep(1000)
+            try {
+                val detail = withSession(store) { it.detail(item.title, item.course, item.teacher, item.due) }
+                store.edit(item.id) { it.copy(detail = detail) }
+            } catch (e: LoginException) {
+                throw e
+            } catch (e: IOException) {
+                // Sonraki kontrolde yeniden denenir.
+            }
+        }
+    }
+
     private fun remind(context: Context, store: HomeworkStore) {
         val now = LocalDateTime.now(SITE_ZONE)
         if (now.hour < store.reminderHour) return
@@ -89,12 +112,12 @@ object HomeworkSync {
         }
     }
 
-    /** Detayı siteden alır; ödev sitede "Görüldü" olur. */
+    /** Kart açılınca, henüz alınmadıysa detayı siteden alır; ödev sitede "Görüldü" olur. */
     @Synchronized
     fun loadDetail(context: Context, id: String) {
         val store = HomeworkStore(context)
         val item = store.list.firstOrNull { it.id == id } ?: return
         val detail = withSession(store) { it.detail(item.title, item.course, item.teacher, item.due) }
-        store.edit(id) { it.copy(detail = detail, state = if (it.state == HwState.NEW) HwState.SEEN else it.state) }
+        store.edit(id) { it.copy(detail = detail) }
     }
 }
