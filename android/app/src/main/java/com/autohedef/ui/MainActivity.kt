@@ -5,34 +5,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import com.autohedef.notify.Notifier
 import com.autohedef.schedule.Controller
 import com.autohedef.schedule.HomeworkService
+import com.autohedef.ui.nav.App
+import com.autohedef.ui.theme.AutoHedefTheme
 
 class MainActivity : ComponentActivity() {
-    /** Uygulama öne geldikçe artar; ekranlar durumu yeniden okur. */
-    private val resumes = mutableIntStateOf(0)
-
-    private val homeworkRequests = mutableIntStateOf(0)
+    /** Ödev bildirimine dokunuldu; ekran açılınca söner. */
+    private val homeworkRequested = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(Notifier.EXTRA_HOMEWORK, false)) homeworkRequests.intValue++
+        if (intent.getBooleanExtra(Notifier.EXTRA_HOMEWORK, false)) homeworkRequested.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val controller = Controller(this)
-        if (savedInstanceState == null && intent.getBooleanExtra(Notifier.EXTRA_HOMEWORK, false)) homeworkRequests.intValue++
-        setContent { AutoHedefTheme { App(controller, resumes.intValue, homeworkRequests.intValue) } }
+        if (savedInstanceState == null && intent.getBooleanExtra(Notifier.EXTRA_HOMEWORK, false)) homeworkRequested.value = true
+        setContent { AutoHedefTheme { App(homeworkRequested.value) { homeworkRequested.value = false } } }
     }
 
     override fun onResume() {
         super.onResume()
         Controller(this).refresh()
         HomeworkService.apply(this)
-        resumes.intValue++
     }
 }

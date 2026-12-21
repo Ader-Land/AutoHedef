@@ -23,16 +23,19 @@ ASO Hedef'e günlük çözülen soru sayısını **onaylı modla** giren Android
 - **Uyarılar:** sonuç bildirimi, yeniden deneme, 23.55'te sesli uyarı
 - **Tek düğmeyle** aç/kapat
 - İlk açılışta izin isteme ve kısa öğretici
+- **Material You:** Android 12 ve üstünde renkler duvar kâğıdından gelir; açık ve koyu tema
+
+Uygulamada üç bölüm vardır: **Bugün**, **Ödevler** ve **Ayarlar**.
 
 ## Ödev takibi
 
 OkulSis hesabınla giriş yaparsan ödevlerin ayrı bir bölümde listelenir. **Yalnızca okur:** cevap ya da dosya göndermez.
 
-- Tarihi geçen ve geçmeyen ödevler ayrı sayfalarda
+- Yaklaşan, Geçmiş ve Tümü görünümleri; teslim gününe göre gruplar; her ödevin ayrı detay ekranı
 - Kendi durumların: Yeni, Gördüm, Planladım, Başladım, Ara verdim, Takıldım, Bitirdim, Teslim ettim, Düzeltmem lazım, Tamamlandı, Yapmayacağım
 - Yeni ödev, tarih değişikliği ve sonuç bildirimleri; teslim hatırlatmaları
 - 1–2 dakikada bir kontrol. Bunun için sabit bir bildirim durur ve **pil tüketimi belirgin artar**
-- **Tümü** sayfası: her alanda arama, çoklu filtreler, tarih aralıkları ve iki ölçütlü sıralama
+- Her görünümde arama, çoklu filtreler, tarih aralıkları ve iki ölçütlü sıralama
 - Ödev detayları aramada bulunsun diye otomatik alınır (her kontrolde en fazla 5). **Alınan her ödev öğretmene "Görüldü" olarak yansır**
 
 ## Kurulum
@@ -40,8 +43,8 @@ OkulSis hesabınla giriş yaparsan ödevlerin ayrı bir bölümde listelenir. **
 1. [Releases](../../releases/latest) sayfasından APK'yı indir ve aç.
 2. "Bilinmeyen kaynaklardan yükleme" iznini ver.
 3. ASO Hedef bilgilerinle giriş yap ve izinleri ver.
-4. **Dersler** ve **Saatler** sekmelerini kontrol et.
-5. **Bugün** sekmesinden otomatik girişi aç.
+4. **Ayarlar** içinden **Dersler** ve **Saatler**'i kontrol et.
+5. **Bugün** ekranından otomatik girişi aç.
 
 Giriş saati geçtikten sonra açarsan günün kaydı yaklaşık 20 saniye içinde girilir.
 
