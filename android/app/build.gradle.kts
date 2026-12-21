@@ -10,8 +10,8 @@ android {
         applicationId = "com.autohedef"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     buildTypes {
         // Hata ayıklamaya kapalı dağıtım sürümü; derleyen bilgisayarın yerel anahtarıyla imzalanır.
@@ -34,5 +34,6 @@ dependencies {
     implementation("org.jsoup:jsoup:1.21.2")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

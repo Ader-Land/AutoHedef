@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -15,6 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
@@ -23,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +55,15 @@ fun AutoHedefTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun App(controller: Controller, resumes: Int) {
+fun App(controller: Controller, resumes: Int, homeworkRequests: Int) {
     Surface(Modifier.fillMaxSize()) {
         var version by remember { mutableIntStateOf(0) }
         var signedIn by remember { mutableStateOf(controller.store.account != null) }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var onboarded by remember { mutableStateOf(controller.store.onboarded) }
+        var section by rememberSaveable { mutableIntStateOf(0) }
+        // Ödev bildirimine dokunulunca ödevler açılır.
+        LaunchedEffect(homeworkRequests) { if (homeworkRequests > 0) section = 1 }
         val changed = {
             version++
             signedIn = controller.store.account != null
@@ -73,18 +80,34 @@ fun App(controller: Controller, resumes: Int) {
                     changed()
                 }
             } else {
-                PrimaryTabRow(selectedTabIndex = tab) {
-                    listOf("Bugün", "Dersler", "Saatler", "Kurulum").forEachIndexed { i, title ->
-                        Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
+                Column(Modifier.weight(1f)) {
+                    if (section == 1) {
+                        HomeworkSection()
+                    } else {
+                        PrimaryTabRow(selectedTabIndex = tab) {
+                            listOf("Bugün", "Dersler", "Saatler", "Kurulum").forEachIndexed { i, title ->
+                                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
+                            }
+                        }
+                        Screen {
+                            val key = resumes + version
+                            when (tab) {
+                                0 -> TodayScreen(controller, key, changed)
+                                1 -> SubjectsScreen(controller)
+                                2 -> TimesScreen(controller)
+                                else -> SetupScreen(controller, key, changed)
+                            }
+                        }
                     }
                 }
-                Screen {
-                    val key = resumes + version
-                    when (tab) {
-                        0 -> TodayScreen(controller, key, changed)
-                        1 -> SubjectsScreen(controller)
-                        2 -> TimesScreen(controller)
-                        else -> SetupScreen(controller, key, changed)
+                NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                    listOf("📝" to "Soru girişi", "📚" to "Ödevler").forEachIndexed { i, (icon, title) ->
+                        NavigationBarItem(
+                            selected = section == i,
+                            onClick = { section = i },
+                            icon = { Text(icon) },
+                            label = { Text(title) },
+                        )
                     }
                 }
             }

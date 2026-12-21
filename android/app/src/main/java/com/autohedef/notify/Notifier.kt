@@ -10,8 +10,12 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import com.autohedef.R
 import com.autohedef.data.DayPlan
+import com.autohedef.domain.HwChange
+import com.autohedef.domain.Reminder
+import com.autohedef.domain.SITE_ZONE
 import com.autohedef.schedule.Alarms
 import com.autohedef.ui.MainActivity
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 object Notifier {
@@ -24,6 +28,12 @@ object Notifier {
     private const val ID_RESULT = 2
     private const val ID_ERROR = 3
     private const val ID_URGENT = 4
+    const val ID_WATCH = 5
+    private const val ID_PROBLEM = 6
+    private const val HOMEWORK = "homework"
+    private const val REMINDER = "reminder"
+    private const val WATCH = "watch"
+    const val EXTRA_HOMEWORK = "homework"
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
@@ -42,6 +52,9 @@ object Notifier {
                 NotificationChannel(RESULT, "Giriş sonucu", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(ERROR, "Giriş hatası", NotificationManager.IMPORTANCE_HIGH),
                 urgent,
+                NotificationChannel(HOMEWORK, "Yeni ödev", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(REMINDER, "Ödev hatırlatma", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(WATCH, "Ödev takibi (sabit)", NotificationManager.IMPORTANCE_LOW),
             ),
         )
     }
@@ -91,5 +104,50 @@ object Notifier {
     fun urgent(context: Context, title: String, text: String) =
         manager(context).notify(ID_URGENT, builder(context, URGENT, title, text).build())
 
-    fun cancelAll(context: Context) = manager(context).cancelAll()
+    /** Soru girişi kapatılınca yalnızca onun bildirimleri kalkar. */
+    fun cancelAll(context: Context) =
+        listOf(ID_APPROVAL, ID_RESULT, ID_ERROR, ID_URGENT).forEach { manager(context).cancel(it) }
+
+    private fun openHomework(context: Context) = PendingIntent.getActivity(
+        context, 2, Intent(context, MainActivity::class.java).putExtra(EXTRA_HOMEWORK, true),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun homeworkNotice(context: Context, channel: String, tag: String, title: String, text: String) =
+        manager(context).notify(tag, 0, builder(context, channel, title, text).setContentIntent(openHomework(context)).build())
+
+    fun homework(context: Context, change: HwChange) {
+        val item = change.homework
+        val due = item.due.format(DAY)
+        val title = when (change) {
+            is HwChange.Added -> "Yeni ödev: ${item.course}"
+            is HwChange.DueChanged -> "Teslim tarihi değişti: ${item.course}"
+            is HwChange.SchoolChanged -> "${item.school}: ${item.course}"
+        }
+        homeworkNotice(context, HOMEWORK, item.id, title, "${item.title} · Teslim: $due")
+    }
+
+    fun homeworkImported(context: Context, count: Int) =
+        homeworkNotice(context, HOMEWORK, "import", "Ödev takibi başladı", "$count ödev alındı.")
+
+    fun reminder(context: Context, reminder: Reminder) = homeworkNotice(
+        context, REMINDER, "reminder|${reminder.homework.id}", reminder.text,
+        "${reminder.homework.course}: ${reminder.homework.title}",
+    )
+
+    fun homeworkProblem(context: Context, text: String) =
+        manager(context).notify(ID_PROBLEM, builder(context, HOMEWORK, "Ödev takibi", text).setContentIntent(openHomework(context)).build())
+
+    fun watching(context: Context, lastCheck: Long): Notification {
+        val time = if (lastCheck == 0L) "henüz yok" else
+            Instant.ofEpochMilli(lastCheck).atZone(SITE_ZONE).format(DateTimeFormatter.ofPattern("HH:mm"))
+        return builder(context, WATCH, "Ödevler izleniyor", "Son kontrol: $time")
+            .setContentIntent(openHomework(context))
+            .setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(true).build()
+    }
+
+    fun updateWatching(context: Context, lastCheck: Long) =
+        manager(context).notify(ID_WATCH, watching(context, lastCheck))
+
+    private val DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 }

@@ -24,6 +24,16 @@ ASO Hedef'e günlük çözülen soru sayısını **onaylı modla** giren Android
 - **Tek düğmeyle** aç/kapat
 - İlk açılışta izin isteme ve kısa öğretici
 
+## Ödev takibi
+
+OkulSis hesabınla giriş yaparsan ödevlerin ayrı bir bölümde listelenir. **Yalnızca okur:** cevap ya da dosya göndermez.
+
+- Tarihi geçen ve geçmeyen ödevler ayrı sayfalarda
+- Kendi durumların: Yeni, Gördüm, Planladım, Başladım, Ara verdim, Takıldım, Bitirdim, Teslim ettim, Düzeltmem lazım, Tamamlandı, Yapmayacağım
+- Yeni ödev, tarih değişikliği ve sonuç bildirimleri; teslim hatırlatmaları
+- 1–2 dakikada bir kontrol. Bunun için sabit bir bildirim durur ve **pil tüketimi belirgin artar**
+- Bir ödevin detayını açmak öğretmene "Görüldü" olarak yansır
+
 ## Kurulum
 
 1. [Releases](../../releases/latest) sayfasından APK'yı indir ve aç.
@@ -40,7 +50,7 @@ Vivo, Xiaomi, Oppo, Huawei ve Samsung gibi telefonlar arka plandaki uygulamalar�
 
 ## Gizlilik
 
-- Sunucu yoktur; uygulama yalnızca `mentor.asotek.k12.tr` ile iletişim kurar.
+- Sunucu yoktur; uygulama yalnızca `mentor.asotek.k12.tr` ve `asoteknikkoleji.bilsa.com.tr` ile iletişim kurar.
 - Şifre telefonda Android Keystore anahtarıyla şifrelenerek saklanır ve yedeklenmez.
 
 ## Geliştirme

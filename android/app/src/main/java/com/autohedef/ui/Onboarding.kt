@@ -149,6 +149,15 @@ private val PAGES = listOf(
         ),
     ),
     Page(
+        "Ödevler",
+        listOf(
+            "Alttaki \"Ödevler\" bölümünde OkulSis bilginle giriş yaparsan ödevlerin listelenir.",
+            "Yeni ödev 1-2 dakikada bir kontrol edilir; bu sırada sabit bir bildirim durur ve pil daha çok harcanır.",
+            "Her ödeve kendi durumunu verirsin: Gördüm, Planladım, Başladım… Bunlar siteye gönderilmez.",
+            "Bir ödevi açınca öğretmene \"Görüldü\" yansır.",
+        ),
+    ),
+    Page(
         "Son bir ayar",
         listOf(
             "Vivo, Xiaomi, Oppo, Huawei ve Samsung gibi telefonlar arka plandaki uygulamaları kapatabilir.",

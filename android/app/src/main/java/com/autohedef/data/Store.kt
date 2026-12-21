@@ -166,12 +166,12 @@ class Store(context: Context) {
         }.generateKey()
     }
 
-    private fun encrypt(text: String): String {
+    fun encrypt(text: String): String {
         val cipher = Cipher.getInstance(TRANSFORM).apply { init(Cipher.ENCRYPT_MODE, key()) }
         return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
     }
 
-    private fun decrypt(data: String): String? = runCatching {
+    fun decrypt(data: String): String? = runCatching {
         val bytes = Base64.decode(data, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORM).apply {
             init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
