@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autohedef.R
@@ -23,9 +22,8 @@ import com.autohedef.ui.components.ScreenScaffold
 import com.autohedef.ui.components.ScrollColumn
 import com.autohedef.ui.components.SectionTitle
 import com.autohedef.ui.components.SwitchRow
-import com.autohedef.ui.components.UpdateCard
+import com.autohedef.ui.components.UpdateRow
 import com.autohedef.ui.homework.HomeworkViewModel
-import com.autohedef.update.Updater
 
 @Composable
 private fun LinkRow(title: String, supporting: String? = null, onClick: () -> Unit) {
@@ -67,14 +65,11 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
 ) {
     val state by homework.state.collectAsStateWithLifecycle()
-    val update by Updater.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var leavingHedef by rememberSaveable { mutableStateOf(false) }
     var leavingSchool by rememberSaveable { mutableStateOf(false) }
 
     ScreenScaffold("Ayarlar") { modifier ->
         ScrollColumn(modifier) {
-            UpdateCard()
             if (hedef) {
                 SectionTitle("Soru girişi")
                 LinkRow("Dersler", "Sabit sayılar, ağırlıklar ve aralıklar", onSubjects)
@@ -120,19 +115,7 @@ fun SettingsScreen(
             LinkRow("Öğreticiyi tekrar göster", onClick = onTutorial)
 
             SectionTitle("Uygulama")
-            ListItem(
-                headlineContent = { Text("Güncellemeleri denetle") },
-                supportingContent = {
-                    Text(
-                        when {
-                            update.checking -> "Denetleniyor…"
-                            update.message.isNotEmpty() && update.available == null -> update.message
-                            else -> "Sürüm ${Updater.installedVersion(context)}"
-                        },
-                    )
-                },
-                modifier = Modifier.clickable(enabled = !update.checking) { Updater.check(context, manual = true) },
-            )
+            UpdateRow()
         }
     }
 

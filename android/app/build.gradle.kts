@@ -10,8 +10,8 @@ android {
         applicationId = "com.autohedef"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.1.0"
+        versionCode = 9
+        versionName = "2.1.1"
     }
     buildTypes {
         // Hata ayıklamaya kapalı dağıtım sürümü; derleyen bilgisayarın yerel anahtarıyla imzalanır.
