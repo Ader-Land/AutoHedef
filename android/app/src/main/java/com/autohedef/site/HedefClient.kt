@@ -54,6 +54,10 @@ class HedefClient(baseUrl: String = "https://mentor.asotek.k12.tr") {
         })
         .build()
 
+    private companion object {
+        val STUDENT_PATH = Regex("^/ogrenciler/([A-Za-z0-9]+)")
+    }
+
     private class Page(val url: HttpUrl, val doc: Document)
 
     private fun execute(request: Request): Page = http.newCall(request).execute().use { response ->
@@ -66,23 +70,26 @@ class HedefClient(baseUrl: String = "https://mentor.asotek.k12.tr") {
 
     private fun url(path: String) = base.resolve(path)!!
 
-    /** Giriş yapar ve öğrenci numarasını (adresteki id) döndürür. */
+    /** Giriş yapar ve öğrencinin adresteki kimliğini döndürür. */
     fun login(username: String, password: String): String {
         cookies.clear()
-        val page = get(url("/login"))
+        val page = get(url("/giris"))
         val token = page.doc.selectFirst("input[name=_token]")?.attr("value")
             ?: throw SiteException("Giriş sayfası beklenenden farklı.")
         val body = FormBody.Builder().add("_token", token).add("username", username).add("password", password).build()
-        val result = execute(Request.Builder().url(url("/login")).post(body).build())
-        return Regex("^/students/(\\d+)").find(result.url.encodedPath)?.groupValues?.get(1)
-            ?: throw LoginException("Giriş başarısız. Okul numarası ve şifreyi kontrol et.")
+        val result = execute(Request.Builder().url(url("/giris")).post(body).build())
+        val path = result.url.encodedPath
+        STUDENT_PATH.find(path)?.let { return it.groupValues[1] }
+        // Giriş sayfasında kaldıysak bilgiler yanlıştır; başka bir sayfaysa site değişmiştir.
+        if (path.startsWith("/giris")) throw LoginException("Giriş başarısız. Okul numarası ve şifreyi kontrol et.")
+        throw SiteException("Girişten sonra beklenmeyen sayfa açıldı. Site değişmiş olabilir.")
     }
 
-    private fun dailyUrl(studentId: String) = url("/students/$studentId?tab=gunluk")
+    private fun dailyUrl(studentId: String) = url("/ogrenciler/$studentId?tab=gunluk")
 
     fun fetchDaily(studentId: String): DailyForm {
         val doc = get(dailyUrl(studentId)).doc
-        val form = doc.selectFirst("form[action$=/daily]")
+        val form = doc.selectFirst("form[action$=/gunluk]")
             ?: throw SiteException("Günlük kayıt formu bulunamadı.")
         val action = form.absUrl("action").toHttpUrl()
         if (action.host != base.host || action.scheme != base.scheme) throw SiteException("Form adresi beklenenden farklı.")

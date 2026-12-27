@@ -30,8 +30,9 @@ class HedefClientTest {
     private fun redirect(path: String) = MockResponse().setResponseCode(302).setHeader("Location", path)
 
     private fun page() = html(
-        """<form method="post" action="/students/1001/daily"><input type="hidden" name="_token" value="T">
+        """<form method="post" action="/ogrenciler/A1B2C3/gunluk"><input type="hidden" name="_token" value="T">
         <input name="entry_date" type="hidden" value="$today">
+        <input name="version" type="hidden" value="yok">
         ${stored.entries.joinToString("") { """<input name="${it.key}" type="number" value="${it.value}">""" }}
         <textarea name="note">$note</textarea></form>
         <details class="list-item daily-item"><summary><div><strong>16.12.2026 <span>Sonradan girildi</span></strong></div></summary>
@@ -49,13 +50,20 @@ class HedefClientTest {
                     k to URLDecoder.decode(v, "UTF-8")
                 }
                 return when {
-                    path == "/login" && request.method == "GET" -> html("""<input name="_token" value="T">""")
-                    path == "/login" -> redirect(if (form["password"] == "dogru") "/students/1001" else "/login?hata")
-                    path.startsWith("/login") -> html("hata")
-                    path == "/students/1001/daily" -> {
+                    path == "/giris" && request.method == "GET" -> html("""<input name="_token" value="T">""")
+                    path == "/giris" -> redirect(
+                        when (form["password"]) {
+                            "dogru" -> "/ogrenciler/A1B2C3"
+                            "baska" -> "/duyuru"
+                            else -> "/giris?hata"
+                        },
+                    )
+                    path.startsWith("/giris") -> html("hata")
+                    path == "/ogrenciler/A1B2C3/gunluk" -> {
                         posts++
+                        assertEquals("yok", form["version"])
                         if (!ignorePosts) stored.keys.forEach { stored[it] = form.getValue(it) }
-                        redirect("/students/1001?tab=gunluk")
+                        redirect("/ogrenciler/A1B2C3?tab=gunluk")
                     }
                     else -> page()
                 }
@@ -71,7 +79,7 @@ class HedefClientTest {
     @Test
     fun savesThenLeavesExistingRecordAlone() {
         val id = client.login("1", "dogru")
-        assertEquals("1001", id)
+        assertEquals("A1B2C3", id)
         assertEquals(SubmitResult.Saved, client.submit(id, today, mapOf(Subject.PARAGRAF to 20)))
         assertEquals("20", stored["paragraph"])
         val second = client.submit(id, today, mapOf(Subject.PARAGRAF to 99))
@@ -82,14 +90,14 @@ class HedefClientTest {
     @Test
     fun noteCountsAsExistingRecord() {
         note = "bugün yorgundum"
-        val result = client.submit("1001", today, mapOf(Subject.PARAGRAF to 20))
+        val result = client.submit("A1B2C3", today, mapOf(Subject.PARAGRAF to 20))
         assertEquals(SubmitResult.AlreadyExists::class.java, result.javaClass)
         assertEquals(0, posts)
     }
 
     @Test
     fun neverSendsForAnotherDay() {
-        val result = client.submit("1001", today.minusDays(1), mapOf(Subject.PARAGRAF to 20))
+        val result = client.submit("A1B2C3", today.minusDays(1), mapOf(Subject.PARAGRAF to 20))
         assertEquals(SubmitResult.WrongDate(today), result)
         assertEquals(0, posts)
     }
@@ -97,7 +105,7 @@ class HedefClientTest {
     @Test
     fun unverifiedSaveIsAnError() {
         ignorePosts = true
-        assertThrows(SiteException::class.java) { client.submit("1001", today, mapOf(Subject.PARAGRAF to 20)) }
+        assertThrows(SiteException::class.java) { client.submit("A1B2C3", today, mapOf(Subject.PARAGRAF to 20)) }
     }
 
     @Test
@@ -106,8 +114,14 @@ class HedefClientTest {
     }
 
     @Test
+    fun unknownPageAfterLoginIsNotAWrongPassword() {
+        val error = assertThrows(SiteException::class.java) { client.login("1", "baska") }
+        assertEquals(SiteException::class.java, error.javaClass)
+    }
+
+    @Test
     fun readsHistory() {
-        val day = client.fetchDaily("1001").history.single()
+        val day = client.fetchDaily("A1B2C3").history.single()
         assertEquals(LocalDate.of(2026, 12, 16), day.date)
         assertEquals(mapOf(Subject.PARAGRAF to 20, Subject.TYT_FIZIK to 9, Subject.AYT_FIZIK to 34), day.values)
     }
