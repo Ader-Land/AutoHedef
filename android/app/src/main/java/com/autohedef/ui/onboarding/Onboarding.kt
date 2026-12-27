@@ -54,7 +54,7 @@ private const val STEP_TUTORIAL = 3
 
 /** İlk girişten sonra: önce izin pencereleri sırayla, ardından öğretici. */
 @Composable
-fun Onboarding(onFinish: () -> Unit) {
+fun Onboarding(hedef: Boolean, school: Boolean, onFinish: () -> Unit) {
     val context = LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(STEP_NOTIFICATION) }
     // Ekran yeniden kurulursa aynı pencere ikinci kez açılmasın.
@@ -82,7 +82,7 @@ fun Onboarding(onFinish: () -> Unit) {
                 return@LaunchedEffect
             }
             STEP_BATTERY -> batteryIntent(context).takeUnless { batteryUnrestricted(context) }
-            else -> if (Build.VERSION.SDK_INT >= 31 && !Alarms.canExact(context)) {
+            else -> if (hedef && Build.VERSION.SDK_INT >= 31 && !Alarms.canExact(context)) {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri(context))
             } else {
                 null
@@ -92,12 +92,12 @@ fun Onboarding(onFinish: () -> Unit) {
         if (needed == null || runCatching { screen.launch(needed) }.isFailure) step++
     }
 
-    if (step == STEP_TUTORIAL) Tutorial(onFinish)
+    if (step == STEP_TUTORIAL) Tutorial(pages(hedef, school), onFinish)
 }
 
 private class Page(val title: String, val points: List<String>)
 
-private val PAGES = listOf(
+private fun pages(hedef: Boolean, school: Boolean) = listOfNotNull(
     Page(
         "Soru girişi nasıl çalışır?",
         listOf(
@@ -106,21 +106,22 @@ private val PAGES = listOf(
             "O güne sitede kayıt ya da not varsa dokunulmaz.",
             "Otomatik girişi Bugün ekranından sen açarsın.",
         ),
-    ),
+    ).takeIf { hedef },
     Page(
         "Ödevler",
         listOf(
-            "Ödevler ekranında OkulSis bilginle giriş yaparsan ödevlerin listelenir.",
+            "Ödevlerin Ödevler ekranında listelenir.",
             "Her ödeve kendi durumunu verirsin; bunlar siteye gönderilmez.",
             "Arama, filtre ve sıralama arama kutusunun yanındadır.",
         ),
-    ),
+    ).takeIf { school },
     Page(
         "Bilmen gerekenler",
-        listOf(
-            "Ödev detayları aramada bulunsun diye otomatik alınır; alınan her ödev öğretmene \"Görüldü\" yansır.",
-            "Ödev takibi açıkken sabit bir bildirim durur ve pil daha çok harcanır.",
-            "Kaçan bir gün kendiliğinden sonradan girilmez, sana bildirilir.",
+        listOfNotNull(
+            "Ödev detayları aramada bulunsun diye otomatik alınır; alınan her ödev öğretmene \"Görüldü\" yansır."
+                .takeIf { school },
+            "Ödev takibi açıkken sabit bir bildirim durur ve pil daha çok harcanır.".takeIf { school },
+            "Kaçan bir gün kendiliğinden sonradan girilmez, sana bildirilir.".takeIf { hedef },
         ),
     ),
     Page(
@@ -134,12 +135,12 @@ private val PAGES = listOf(
 )
 
 @Composable
-private fun Tutorial(onFinish: () -> Unit) {
+private fun Tutorial(pages: List<Page>, onFinish: () -> Unit) {
     val context = LocalContext.current
-    val pager = rememberPagerState { PAGES.size }
+    val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage
-    val last = index == PAGES.lastIndex
+    val last = index == pages.lastIndex
     fun go(page: Int) {
         scope.launch { pager.animateScrollToPage(page) }
     }
@@ -152,20 +153,20 @@ private fun Tutorial(onFinish: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LinearProgressIndicator(
-                { (index + 1f) / PAGES.size },
-                Modifier.weight(1f).semantics { contentDescription = "Sayfa ${index + 1} / ${PAGES.size}" },
+                { (index + 1f) / pages.size },
+                Modifier.weight(1f).semantics { contentDescription = "Sayfa ${index + 1} / ${pages.size}" },
             )
             TextButton(onFinish) { Text("Atla") }
         }
         HorizontalPager(pager, Modifier.weight(1f), pageSpacing = 24.dp) { number ->
-            val page = PAGES[number]
+            val page = pages[number]
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(page.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 page.points.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                if (number == PAGES.lastIndex) {
+                if (number == pages.lastIndex) {
                     OutlinedButton({ openSettings(context, appSettingsIntent(context)) }) { Text("Uygulama ayarları") }
                 }
             }

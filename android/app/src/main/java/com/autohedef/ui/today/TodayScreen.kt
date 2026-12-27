@@ -31,6 +31,7 @@ import com.autohedef.ui.components.ScreenScaffold
 import com.autohedef.ui.components.ScrollColumn
 import com.autohedef.ui.components.SectionTitle
 import com.autohedef.ui.components.SwitchRow
+import com.autohedef.ui.components.UpdateCard
 import com.autohedef.ui.components.clearListItemColors
 import com.autohedef.ui.homework.daysLeft
 import com.autohedef.ui.theme.tabular
@@ -59,6 +60,7 @@ fun TodayScreen(
 
     ScreenScaffold("Bugün") { modifier ->
         ScrollColumn(modifier) {
+            UpdateCard()
             Group {
                 SwitchRow(
                     "Otomatik giriş",

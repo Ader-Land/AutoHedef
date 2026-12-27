@@ -11,6 +11,7 @@ import com.autohedef.schedule.Controller
 import com.autohedef.schedule.HomeworkService
 import com.autohedef.ui.nav.App
 import com.autohedef.ui.theme.AutoHedefTheme
+import com.autohedef.update.Updater
 
 class MainActivity : ComponentActivity() {
     /** Ödev bildirimine dokunuldu; ekran açılınca söner. */
@@ -32,5 +33,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Controller(this).refresh()
         HomeworkService.apply(this)
+        Updater.check(this, manual = false)
     }
 }

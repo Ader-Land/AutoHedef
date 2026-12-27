@@ -42,11 +42,15 @@ OkulSis hesabınla giriş yaparsan ödevlerin ayrı bir bölümde listelenir. **
 
 1. [Releases](../../releases/latest) sayfasından APK'yı indir ve aç.
 2. "Bilinmeyen kaynaklardan yükleme" iznini ver.
-3. ASO Hedef bilgilerinle giriş yap ve izinleri ver.
+3. **Soru girişi** (ASO Hedef) ya da **Ödev takibi** (OkulSis) seç, giriş yap ve izinleri ver. İkisinden yalnız biri de kullanılabilir; diğeri sonradan **Ayarlar → Hesaplar**'dan eklenir.
 4. **Ayarlar** içinden **Dersler** ve **Saatler**'i kontrol et.
 5. **Bugün** ekranından otomatik girişi aç.
 
 Giriş saati geçtikten sonra açarsan günün kaydı yaklaşık 20 saniye içinde girilir.
+
+### Güncelleme
+
+2.1 ve sonrası kendini günceller: GitHub'da yeni sürüm yayınlanınca uygulamada **Güncelle** kartı çıkar (**Ayarlar → Güncellemeleri denetle** ile elle de bakılabilir). İlk seferde Android, bu uygulamadan yükleme izni ve bir onay ister; kurulumdan sonra uygulama kapanır. 2.0 ve öncesini kullananlar 2.1'i bir kez elle kurmalı.
 
 ### Arka planda çalışma
 
@@ -54,7 +58,7 @@ Vivo, Xiaomi, Oppo, Huawei ve Samsung gibi telefonlar arka plandaki uygulamalar�
 
 ## Gizlilik
 
-- Sunucu yoktur; uygulama yalnızca `mentor.asotek.k12.tr` ve `asoteknikkoleji.bilsa.com.tr` ile iletişim kurar.
+- Sunucu yoktur; uygulama yalnızca `mentor.asotek.k12.tr`, `asoteknikkoleji.bilsa.com.tr` ve güncelleme için GitHub ile iletişim kurar; GitHub’a hesap bilgisi gönderilmez.
 - Şifre telefonda Android Keystore anahtarıyla şifrelenerek saklanır ve yedeklenmez.
 
 ## Geliştirme

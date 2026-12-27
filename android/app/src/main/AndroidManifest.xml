@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Uygulamayı GitHub'daki yeni sürüme güncellemek için. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
@@ -30,6 +33,7 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Kullanıcının isteğiyle okul ödevlerini 1-2 dakikada bir kontrol eder" />
         </service>
+        <receiver android:name=".update.UpdateReceiver" android:exported="false" />
         <receiver android:name=".schedule.AlarmReceiver" android:exported="false" />
         <receiver android:name=".schedule.SystemReceiver" android:exported="true">
             <intent-filter>

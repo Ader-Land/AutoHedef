@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autohedef.R
@@ -22,7 +23,9 @@ import com.autohedef.ui.components.ScreenScaffold
 import com.autohedef.ui.components.ScrollColumn
 import com.autohedef.ui.components.SectionTitle
 import com.autohedef.ui.components.SwitchRow
+import com.autohedef.ui.components.UpdateCard
 import com.autohedef.ui.homework.HomeworkViewModel
+import com.autohedef.update.Updater
 
 @Composable
 private fun LinkRow(title: String, supporting: String? = null, onClick: () -> Unit) {
@@ -54,6 +57,9 @@ private fun ChoiceRow(title: String, current: String, options: List<Pair<Int, St
 @Composable
 fun SettingsScreen(
     homework: HomeworkViewModel,
+    hedef: Boolean,
+    onHedefLogin: () -> Unit,
+    onSchoolLogin: () -> Unit,
     onSubjects: () -> Unit,
     onTimes: () -> Unit,
     onPermissions: () -> Unit,
@@ -61,17 +67,22 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
 ) {
     val state by homework.state.collectAsStateWithLifecycle()
+    val update by Updater.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var leavingHedef by rememberSaveable { mutableStateOf(false) }
     var leavingSchool by rememberSaveable { mutableStateOf(false) }
 
     ScreenScaffold("Ayarlar") { modifier ->
         ScrollColumn(modifier) {
-            SectionTitle("Soru girişi")
-            LinkRow("Dersler", "Sabit sayılar, ağırlıklar ve aralıklar", onSubjects)
-            LinkRow("Saatler", "Bildirim saati ve giriş aralığı", onTimes)
+            UpdateCard()
+            if (hedef) {
+                SectionTitle("Soru girişi")
+                LinkRow("Dersler", "Sabit sayılar, ağırlıklar ve aralıklar", onSubjects)
+                LinkRow("Saatler", "Bildirim saati ve giriş aralığı", onTimes)
+            }
 
-            SectionTitle("Ödev takibi")
             if (state.signedIn) {
+                SectionTitle("Ödev takibi")
                 SwitchRow(
                     "Yeni ödevleri izle", state.tracking, { homework.setTracking(it) },
                     "Açıkken sabit bir bildirim durur ve pil daha çok harcanır.",
@@ -84,25 +95,44 @@ fun SettingsScreen(
                 ChoiceRow("Hatırlatma saati", "${state.reminderHour}.00", (7..22).map { it to "$it.00" }) {
                     homework.setReminderHour(it)
                 }
+            }
+
+            SectionTitle("Hesaplar")
+            if (hedef) {
+                ListItem(
+                    headlineContent = { Text("ASO Hedef hesabından çık") },
+                    modifier = Modifier.clickable { leavingHedef = true },
+                )
             } else {
-                ListItem(headlineContent = { Text("Ödevler sekmesinden OkulSis'e giriş yap.") })
+                LinkRow("ASO Hedef'e giriş yap", "Günlük soru girişi için", onHedefLogin)
+            }
+            if (state.signedIn) {
+                ListItem(
+                    headlineContent = { Text("OkulSis hesabından çık") },
+                    modifier = Modifier.clickable { leavingSchool = true },
+                )
+            } else {
+                LinkRow("OkulSis'e giriş yap", "Ödev takibi için", onSchoolLogin)
             }
 
             SectionTitle("Telefon")
             LinkRow("İzinler ve telefon ayarları", onClick = onPermissions)
             LinkRow("Öğreticiyi tekrar göster", onClick = onTutorial)
 
-            SectionTitle("Hesaplar")
+            SectionTitle("Uygulama")
             ListItem(
-                headlineContent = { Text("ASO Hedef hesabından çık") },
-                modifier = Modifier.clickable { leavingHedef = true },
+                headlineContent = { Text("Güncellemeleri denetle") },
+                supportingContent = {
+                    Text(
+                        when {
+                            update.checking -> "Denetleniyor…"
+                            update.message.isNotEmpty() && update.available == null -> update.message
+                            else -> "Sürüm ${Updater.installedVersion(context)}"
+                        },
+                    )
+                },
+                modifier = Modifier.clickable(enabled = !update.checking) { Updater.check(context, manual = true) },
             )
-            if (state.signedIn) {
-                ListItem(
-                    headlineContent = { Text("OkulSis hesabından çık") },
-                    modifier = Modifier.clickable { leavingSchool = true },
-                )
-            }
         }
     }
 

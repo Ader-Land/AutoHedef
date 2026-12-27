@@ -30,6 +30,7 @@ object Notifier {
     private const val ID_URGENT = 4
     const val ID_WATCH = 5
     private const val ID_PROBLEM = 6
+    private const val ID_UPDATED = 7
     private const val HOMEWORK = "homework"
     private const val REMINDER = "reminder"
     private const val WATCH = "watch"
@@ -103,6 +104,10 @@ object Notifier {
 
     fun urgent(context: Context, title: String, text: String) =
         manager(context).notify(ID_URGENT, builder(context, URGENT, title, text).build())
+
+    fun updated(context: Context) = manager(context).notify(
+        ID_UPDATED, builder(context, RESULT, "AutoHedef güncellendi", "Açmak için dokun.").build(),
+    )
 
     /** Soru girişi kapatılınca yalnızca onun bildirimleri kalkar. */
     fun cancelAll(context: Context) =

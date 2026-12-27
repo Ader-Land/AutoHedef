@@ -1,10 +1,8 @@
 package com.autohedef.ui.nav
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -14,10 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -29,8 +28,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.autohedef.R
 import com.autohedef.data.Account
+import com.autohedef.data.HomeworkStore
 import com.autohedef.domain.Planner
 import com.autohedef.domain.SITE_ZONE
 import com.autohedef.domain.Settings
@@ -39,12 +38,15 @@ import com.autohedef.schedule.Alarms
 import com.autohedef.schedule.Controller
 import com.autohedef.site.HedefClient
 import com.autohedef.ui.components.LoginForm
+import com.autohedef.ui.components.ScreenScaffold
 import com.autohedef.ui.components.batteryUnrestricted
 import com.autohedef.ui.components.notificationsAllowed
 import com.autohedef.ui.homework.DetailScreen
 import com.autohedef.ui.homework.HomeworkScreen
 import com.autohedef.ui.homework.HomeworkViewModel
+import com.autohedef.ui.homework.SchoolLogin
 import com.autohedef.ui.onboarding.Onboarding
+import com.autohedef.ui.onboarding.StartScreen
 import com.autohedef.ui.settings.PermissionsScreen
 import com.autohedef.ui.settings.SettingsScreen
 import com.autohedef.ui.settings.SubjectsScreen
@@ -52,12 +54,6 @@ import com.autohedef.ui.settings.TimesScreen
 import com.autohedef.ui.today.TodayScreen
 import com.autohedef.ui.today.TodayViewModel
 import java.time.LocalDate
-
-private enum class Tab(val route: String, val label: String, val icon: Int) {
-    TODAY("today", "Bugün", R.drawable.ic_today),
-    HOMEWORK("homework", "Ödevler", R.drawable.ic_assignment),
-    SETTINGS("settings", "Ayarlar", R.drawable.ic_settings),
-}
 
 private fun signInHedef(controller: Controller, username: String, password: String) {
     val client = HedefClient()
@@ -67,40 +63,56 @@ private fun signInHedef(controller: Controller, username: String, password: Stri
 }
 
 @Composable
+private fun HedefLogin(controller: Controller, modifier: Modifier = Modifier, onDone: () -> Unit) {
+    LoginForm(
+        title = "Soru girişi",
+        explanation = "ASO Hedef bilgilerin yalnızca bu telefonda, şifrelenerek saklanır.",
+        usernameLabel = "Kullanıcı adı veya okul numarası",
+        modifier = modifier,
+        signIn = { user, password -> signInHedef(controller, user, password) },
+        onDone = onDone,
+    )
+}
+
+@Composable
 fun App(homeworkRequested: Boolean, onHomeworkShown: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val controller = remember { Controller(context) }
-    var signedIn by remember { mutableStateOf(controller.store.account != null) }
+    val homework: HomeworkViewModel = viewModel()
+    val homeworkState by homework.state.collectAsStateWithLifecycle()
+    var hedef by remember { mutableStateOf(controller.store.account != null) }
     var onboarded by remember { mutableStateOf(controller.store.onboarded) }
+    // Liste okunana kadar saklı hesaba bakılır.
+    val savedSchool = remember { HomeworkStore(context).account != null }
+    val school = if (homeworkState.loaded) homeworkState.signedIn else savedSchool
 
     Surface(Modifier.fillMaxSize()) {
         when {
-            !signedIn -> Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                LoginForm(
-                    title = "AutoHedef",
-                    explanation = "ASO Hedef bilgilerin yalnızca bu telefonda, şifrelenerek saklanır.",
-                    usernameLabel = "Kullanıcı adı veya okul numarası",
-                    signIn = { user, password -> signInHedef(controller, user, password) },
-                    onDone = { signedIn = true },
-                )
-            }
-            !onboarded -> Onboarding {
+            !hedef && !school -> StartScreen(
+                hedefLogin = { HedefLogin(controller) { hedef = true } },
+                schoolLogin = { SchoolLogin(homework) },
+            )
+            !onboarded -> Onboarding(hedef, school) {
                 controller.store.onboarded = true
                 onboarded = true
             }
-            else -> Main(
-                controller,
-                homeworkRequested,
-                onHomeworkShown,
-                onTutorial = {
-                    controller.store.onboarded = false
-                    onboarded = false
-                },
-                onSignOut = {
-                    controller.signOut()
-                    signedIn = false
-                },
-            )
+            else -> {
+                // Açılış sekmesi değişirse gezinme baştan kurulur.
+                key(tabsFor(hedef, school).first()) {
+                    Main(
+                        controller, homework, hedef, school, homeworkRequested, onHomeworkShown,
+                        onHedefSignedIn = { hedef = true },
+                        onTutorial = {
+                            controller.store.onboarded = false
+                            onboarded = false
+                        },
+                        onHedefSignOut = {
+                            controller.signOut()
+                            hedef = false
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -108,22 +120,28 @@ fun App(homeworkRequested: Boolean, onHomeworkShown: () -> Unit) {
 @Composable
 private fun Main(
     controller: Controller,
+    homework: HomeworkViewModel,
+    hedef: Boolean,
+    school: Boolean,
     homeworkRequested: Boolean,
     onHomeworkShown: () -> Unit,
+    onHedefSignedIn: () -> Unit,
     onTutorial: () -> Unit,
-    onSignOut: () -> Unit,
+    onHedefSignOut: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val nav = rememberNavController()
     val today: TodayViewModel = viewModel()
-    val homework: HomeworkViewModel = viewModel()
     val homeworkState by homework.state.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var permissionMissing by remember { mutableStateOf(false) }
+    val tabs = tabsFor(hedef, school)
+    val start = rememberSaveable { tabs.first().route }
 
-    LifecycleResumeEffect(Unit) {
-        permissionMissing = !notificationsAllowed(context) || !batteryUnrestricted(context) || !Alarms.canExact(context)
+    LifecycleResumeEffect(hedef) {
+        permissionMissing = !notificationsAllowed(context) || !batteryUnrestricted(context) ||
+            (hedef && !Alarms.canExact(context))
         onPauseOrDispose {}
     }
 
@@ -138,7 +156,7 @@ private fun Main(
     // route, gezinme grafiği kurulana kadar boştur.
     LaunchedEffect(homeworkRequested, route != null) {
         if (homeworkRequested && route != null) {
-            open(Tab.HOMEWORK)
+            if (school) open(Tab.HOMEWORK)
             onHomeworkShown()
         }
     }
@@ -153,9 +171,9 @@ private fun Main(
 
     Scaffold(
         bottomBar = {
-            if (Tab.entries.any { it.route == route }) {
+            if (tabs.any { it.route == route }) {
                 NavigationBar {
-                    Tab.entries.forEach { tab ->
+                    tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
                             onClick = { open(tab) },
@@ -169,7 +187,7 @@ private fun Main(
         // Üst çubuk durum çubuğu payını kendisi alır.
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        NavHost(nav, Tab.TODAY.route, Modifier.padding(padding).consumeWindowInsets(padding)) {
+        NavHost(nav, start, Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable(Tab.TODAY.route) {
                 TodayScreen(
                     today, upcoming, permissionMissing,
@@ -182,20 +200,35 @@ private fun Main(
             }
             composable(Tab.SETTINGS.route) {
                 SettingsScreen(
-                    homework,
+                    homework, hedef,
+                    onHedefLogin = { nav.navigate("login/hedef") },
+                    onSchoolLogin = { nav.navigate("login/school") },
                     onSubjects = { nav.navigate("subjects") },
                     onTimes = { nav.navigate("times") },
                     onPermissions = { nav.navigate("permissions") },
                     onTutorial = onTutorial,
-                    onSignOut = onSignOut,
+                    onSignOut = onHedefSignOut,
                 )
+            }
+            composable("login/hedef") {
+                ScreenScaffold("ASO Hedef", { nav.popBackStack() }) { modifier ->
+                    HedefLogin(controller, modifier) {
+                        nav.popBackStack()
+                        onHedefSignedIn()
+                    }
+                }
+            }
+            composable("login/school") {
+                ScreenScaffold("OkulSis", { nav.popBackStack() }) { modifier ->
+                    SchoolLogin(homework, modifier) { nav.popBackStack() }
+                }
             }
             composable("detail/{id}") { back ->
                 DetailScreen(homework, back.arguments?.getString("id").orEmpty()) { nav.popBackStack() }
             }
             composable("subjects") { SubjectsScreen(controller) { nav.popBackStack() } }
             composable("times") { TimesScreen(controller) { nav.popBackStack() } }
-            composable("permissions") { PermissionsScreen { nav.popBackStack() } }
+            composable("permissions") { PermissionsScreen(hedef) { nav.popBackStack() } }
         }
     }
 }

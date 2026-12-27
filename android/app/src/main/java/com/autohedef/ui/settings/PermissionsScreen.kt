@@ -54,7 +54,7 @@ private fun PermissionRow(title: String, why: String, granted: Boolean, request:
 }
 
 @Composable
-fun PermissionsScreen(onBack: () -> Unit) {
+fun PermissionsScreen(hedef: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     // Ayarlardan dönünce izinler yeniden okunur.
     var version by remember { mutableIntStateOf(0) }
@@ -72,19 +72,21 @@ fun PermissionsScreen(onBack: () -> Unit) {
 
     ScreenScaffold("İzinler", onBack) { modifier ->
         ScrollColumn(modifier) {
-            PermissionRow("Bildirimler", "Onay ve uyarılar gelmez.", notifications) {
+            PermissionRow("Bildirimler", "Bildirimler ve uyarılar gelmez.", notifications) {
                 if (Build.VERSION.SDK_INT >= 33) {
                     ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     openSettings(context, notificationSettingsIntent(context))
                 }
             }
-            PermissionRow("Pil kısıtlaması kapalı", "Telefon girişi ve ödev kontrolünü geciktirebilir.", battery) {
+            PermissionRow("Pil kısıtlaması kapalı", "Telefon arka plandaki işleri geciktirebilir.", battery) {
                 openSettings(context, batteryIntent(context))
             }
-            PermissionRow("Kesin alarm", "Giriş seçilen dakikada yapılamayabilir.", exact) {
-                if (Build.VERSION.SDK_INT >= 31) {
-                    openSettings(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri(context)))
+            if (hedef) {
+                PermissionRow("Kesin alarm", "Giriş seçilen dakikada yapılamayabilir.", exact) {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        openSettings(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri(context)))
+                    }
                 }
             }
             Text(

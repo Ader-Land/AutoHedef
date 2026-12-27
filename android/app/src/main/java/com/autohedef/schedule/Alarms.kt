@@ -6,7 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.autohedef.notify.Notifier
 import com.autohedef.ui.MainActivity
+import com.autohedef.update.Updater
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -75,6 +77,9 @@ class SystemReceiver : BroadcastReceiver() {
             -> {
                 Controller(context).refresh()
                 HomeworkService.apply(context)
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Updater.consumeInstalled(context)) {
+                    Notifier.updated(context)
+                }
             }
         }
     }

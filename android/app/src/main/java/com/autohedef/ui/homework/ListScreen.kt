@@ -46,6 +46,7 @@ import com.autohedef.ui.components.LoginForm
 import com.autohedef.ui.components.Message
 import com.autohedef.ui.components.ScreenScaffold
 import com.autohedef.ui.components.SectionTitle
+import com.autohedef.ui.components.UpdateCard
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -66,18 +67,22 @@ fun HomeworkScreen(model: HomeworkViewModel, onOpen: (String) -> Unit) {
     ) { modifier ->
         when {
             !state.loaded -> Message("Yükleniyor…", modifier)
-            !state.signedIn -> LoginForm(
-                title = "Ödev takibi",
-                explanation = "OkulSis bilgilerin ayrıca gerekiyor. Yalnızca bu telefonda, şifrelenerek saklanır. " +
-                    "Siteye hiçbir cevap gönderilmez.",
-                usernameLabel = "OkulSis kullanıcı adı",
-                modifier = modifier,
-                signIn = model::signIn,
-                onDone = {},
-            )
+            !state.signedIn -> SchoolLogin(model, modifier)
             else -> HomeworkList(model, state, modifier, onOpen)
         }
     }
+}
+
+@Composable
+fun SchoolLogin(model: HomeworkViewModel, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    LoginForm(
+        title = "Ödev takibi",
+        explanation = "OkulSis bilgilerin yalnızca bu telefonda, şifrelenerek saklanır. Siteye hiçbir cevap gönderilmez.",
+        usernameLabel = "OkulSis kullanıcı adı",
+        modifier = modifier,
+        signIn = model::signIn,
+        onDone = onDone,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -96,6 +101,7 @@ private fun HomeworkList(model: HomeworkViewModel, state: HomeworkState, modifie
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "controls") {
                 Column {
+                    UpdateCard()
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         HomeworkView.entries.forEachIndexed { i, option ->
                             SegmentedButton(
