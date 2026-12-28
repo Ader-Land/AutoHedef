@@ -25,6 +25,8 @@ data class UpdateState(
     /** İndirilirken 0–1; kurulum beklerken 1. */
     val progress: Float? = null,
     val message: String = "",
+    /** Açılır pencere gösterilsin mi. */
+    val prompt: Boolean = false,
 )
 
 /** Sürüm denetimi, indirme ve kurulum. Alıcı da eriştiği için tek nesne. */
@@ -45,15 +47,39 @@ object Updater {
             prefs.getString("version", null) ?: return null,
             prefs.getString("url", null) ?: return null,
             prefs.getString("sha256", null) ?: return null,
+            prefs.getString("notes", null).orEmpty(),
         )
         return release.takeIf { isNewer(it.version, installedVersion(context)) }
+    }
+
+    private fun prompts(context: Context, release: Release?): Boolean {
+        val prefs = prefs(context)
+        return release != null && shouldPrompt(
+            release.version, prefs.getString("snoozed", null), prefs.getLong("snoozedAt", 0), System.currentTimeMillis(),
+        )
+    }
+
+    /** Açılır pencereyi kapatır; süren indirme arkada devam eder. */
+    fun snooze(context: Context) {
+        prefs(context.applicationContext).edit()
+            .putString("snoozed", mutable.value.available?.version)
+            .putLong("snoozedAt", System.currentTimeMillis())
+            .apply()
+        mutable.update { it.copy(prompt = false) }
     }
 
     /** [manual] değilse en sık 6 saatte bir denetler ve hataları sessizce geçer. */
     fun check(context: Context, manual: Boolean) {
         val app = context.applicationContext
         if (mutable.value.checking || mutable.value.progress != null) return
-        mutable.update { it.copy(available = saved(app), message = if (manual) "" else it.message) }
+        val known = saved(app)
+        // Elle denetlemede düğme zaten Ayarlar satırında çıkar; ayrıca pencere açılmaz.
+        mutable.update {
+            it.copy(
+                available = known, message = if (manual) "" else it.message,
+                prompt = !manual && prompts(app, known),
+            )
+        }
         val now = System.currentTimeMillis()
         if (!manual && now - prefs(app).getLong("checkedAt", 0) in 0 until INTERVAL) return
         mutable.update { it.copy(checking = true) }
@@ -66,9 +92,13 @@ object Updater {
                     .putString("version", newer?.version)
                     .putString("url", newer?.url)
                     .putString("sha256", newer?.sha256)
+                    .putString("notes", newer?.notes)
                     .apply()
                 mutable.update {
-                    it.copy(available = newer, message = if (manual && newer == null) "Uygulama güncel." else "")
+                    it.copy(
+                        available = newer, message = if (manual && newer == null) "Uygulama güncel." else "",
+                        prompt = !manual && prompts(app, newer),
+                    )
                 }
             } catch (e: Exception) {
                 if (manual) mutable.update { it.copy(message = errorText(e)) }

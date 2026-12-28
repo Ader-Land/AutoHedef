@@ -43,6 +43,7 @@ import com.autohedef.schedule.Controller
 import com.autohedef.site.HedefClient
 import com.autohedef.ui.components.LoginForm
 import com.autohedef.ui.components.ScreenScaffold
+import com.autohedef.ui.components.UpdateDialog
 import com.autohedef.ui.components.batteryUnrestricted
 import com.autohedef.ui.components.notificationsAllowed
 import com.autohedef.ui.homework.DetailScreen
@@ -197,6 +198,7 @@ private fun Main(
 
     // Hangi ekran açık olursa olsun okunan menü sorulur.
     MenuDialog(tomorrow)
+    if (tomorrow.importing == null) UpdateDialog()
 
     Scaffold(
         bottomBar = {

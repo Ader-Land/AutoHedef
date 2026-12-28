@@ -74,7 +74,7 @@ Giriş saati geçtikten sonra açarsan günün kaydı yaklaşık 20 saniye için
 
 ### Güncelleme
 
-2.1 ve sonrası kendini günceller: GitHub'da yeni sürüm yayınlanınca uygulamada **Güncelle** kartı çıkar (**Ayarlar → Güncellemeleri denetle** ile elle de bakılabilir). İlk seferde Android, bu uygulamadan yükleme izni ve bir onay ister; kurulumdan sonra uygulama kapanır. 2.0 ve öncesini kullananlar 2.1'i bir kez elle kurmalı.
+2.1 ve sonrası kendini günceller: GitHub'da yeni sürüm yayınlanınca uygulama açılınca yenilikleri ve **Güncelle** düğmesini gösteren bir pencere çıkar; **Sonra** denirse bir gün sonra yeniden sorar, kart sayfada kalır (**Ayarlar → Güncellemeleri denetle** ile elle de bakılabilir). İlk seferde Android, bu uygulamadan yükleme izni ve bir onay ister; kurulumdan sonra uygulama kapanır. 2.0 ve öncesini kullananlar 2.1'i bir kez elle kurmalı.
 
 ### Arka planda çalışma
 

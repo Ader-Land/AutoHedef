@@ -6,6 +6,8 @@ import com.autohedef.ui.nav.tabsFor
 import com.autohedef.update.Release
 import com.autohedef.update.UpdateClient
 import com.autohedef.update.isNewer
+import com.autohedef.update.plainNotes
+import com.autohedef.update.shouldPrompt
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
@@ -47,6 +49,23 @@ class UpdateTest {
         assertFalse(isNewer("v2.1", "2.1.0"))
         assertFalse(isNewer("2.0", "2.1.0"))
         assertFalse(isNewer("beta", "2.1.0"))
+    }
+
+    @Test
+    fun asksAgainAfterADayOrForANewerVersion() {
+        val day = 24 * 60 * 60 * 1000L
+        assertTrue(shouldPrompt("2.3", null, 0, day))
+        assertFalse(shouldPrompt("2.3", "2.3", day, day + 1000))
+        assertTrue(shouldPrompt("2.3", "2.3", day, 2 * day))
+        assertTrue(shouldPrompt("2.4", "2.3", day, day + 1000))
+    }
+
+    @Test
+    fun releaseNotesBecomePlainText() {
+        assertEquals(
+            "Yeni\n• Yarın: dersler\n\nAyrıntı",
+            plainNotes("**Yeni**\r\n- **Yarın:** dersler\r\n\r\n\r\n\r\n[Ayrıntı](https://example.invalid)"),
+        )
     }
 
     @Test

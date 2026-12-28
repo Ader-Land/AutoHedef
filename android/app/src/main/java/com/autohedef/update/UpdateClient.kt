@@ -11,8 +11,18 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** GitHub'daki bir sürüm. [sha256] dosyanın onaltılık özeti. */
-data class Release(val version: String, val url: String, val sha256: String)
+/** GitHub'daki bir sürüm. [sha256] dosyanın onaltılık özeti, [notes] düz metne çevrilmiş sürüm notu. */
+data class Release(val version: String, val url: String, val sha256: String, val notes: String = "")
+
+/** Sürüm notundaki Markdown işaretlerini ayıklar. */
+fun plainNotes(markdown: String): String = markdown.lines().joinToString("\n") { line ->
+    line.trim().replace(Regex("^#+\\s*"), "").replace(Regex("^[-*]\\s+"), "• ")
+        .replace("**", "").replace("`", "").replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+}.replace(Regex("\\n{3,}"), "\n\n").trim()
+
+/** "Sonra" denen sürüm bir gün boyunca yeniden sorulmaz; daha yeni sürüm hemen sorulur. */
+fun shouldPrompt(version: String, snoozedVersion: String?, snoozedAt: Long, now: Long): Boolean =
+    version != snoozedVersion || now - snoozedAt !in 0 until 24 * 60 * 60 * 1000L
 
 private fun parts(version: String): List<Int>? =
     version.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: return null }
@@ -57,6 +67,7 @@ class UpdateClient(baseUrl: String = "https://api.github.com/repos/Ader-Land/Aut
             version = json.getString("tag_name").removePrefix("v"),
             url = apk.getString("browser_download_url"),
             sha256 = digest.removePrefix("sha256:"),
+            notes = plainNotes(json.optString("body")),
         )
     }
 
