@@ -2,6 +2,7 @@ package com.autohedef.schedule
 
 import android.content.Context
 import com.autohedef.data.HomeworkStore
+import com.autohedef.data.SchoolStore
 import com.autohedef.domain.HwChange
 import com.autohedef.domain.SITE_ZONE
 import com.autohedef.domain.Tracker
@@ -10,7 +11,8 @@ import com.autohedef.site.LoginException
 import com.autohedef.site.OkulSisClient
 import com.autohedef.site.SessionExpiredException
 import java.io.IOException
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.LocalDate
 
 /** Siteyle konuşan tek yer. Ağ işlemi yapar; ana iş parçacığında çağrılmamalı. */
 object HomeworkSync {
@@ -40,6 +42,8 @@ object HomeworkSync {
         store.account = username to password
         store.error = ""
         store.tracking = true
+        // Akşam giriş yapılırsa özet hemen değil, ertesi gün başlasın.
+        SchoolStore(context).eveningSent = LocalDate.now(SITE_ZONE)
         // Giriş ekranı detayları beklemesin; sonraki kontrollerde alınır.
         sync(context, details = false)
     }
@@ -48,10 +52,11 @@ object HomeworkSync {
     fun signOut(context: Context) {
         client = null
         HomeworkStore(context).signOut()
+        SchoolStore(context).signOut()
     }
 
     @Synchronized
-    fun sync(context: Context, details: Boolean = true) {
+    fun sync(context: Context, details: Boolean = true, manual: Boolean = false) {
         val store = HomeworkStore(context)
         if (store.account == null) return
         try {
@@ -68,6 +73,7 @@ object HomeworkSync {
             store.lastCheck = System.currentTimeMillis()
             store.failures = 0
             store.error = ""
+            refreshSchedule(context, store, manual)
             if (details) fetchMissingDetails(store)
         } catch (e: LoginException) {
             // Yanlış şifreyle denemeyi sürdürmek hesabı kilitletebilir.
@@ -81,7 +87,30 @@ object HomeworkSync {
             store.error = e.message ?: "OkulSis'e bağlanılamadı."
             if (store.failures == 5) Notifier.homeworkProblem(context, "Ödevler kontrol edilemiyor: ${store.error}")
         }
-        remind(context, store)
+    }
+
+    /** Ders programını günde bir kez alır; alınamazsa eskisi kalır, bir saat sonra ya da elle yeniden denenir. */
+    private fun refreshSchedule(context: Context, store: HomeworkStore, manual: Boolean) {
+        val school = SchoolStore(context)
+        val now = System.currentTimeMillis()
+        val fetched = Instant.ofEpochMilli(school.fetchedAt).atZone(SITE_ZONE).toLocalDate()
+        if (!manual && (fetched == LocalDate.now(SITE_ZONE) || now - school.triedAt in 0..3_600_000)) return
+        school.triedAt = now
+        try {
+            val fresh = withSession(store) { it.schedule() }
+            val old = school.timetable
+            school.error = ""
+            // Site geçici olarak boş gösterirse eldeki program silinmesin.
+            if (fresh.isEmpty() && old.isNotEmpty()) return
+            school.timetable = fresh
+            school.fetchedAt = now
+            if (old.isNotEmpty() && old != fresh) Notifier.scheduleChanged(context)
+        } catch (e: LoginException) {
+            throw e
+        } catch (e: IOException) {
+            // Ödev takibi bundan etkilenmez.
+            school.error = e.message ?: "Ders programı alınamadı."
+        }
     }
 
     /**
@@ -100,15 +129,6 @@ object HomeworkSync {
             } catch (e: IOException) {
                 // Sonraki kontrolde yeniden denenir.
             }
-        }
-    }
-
-    private fun remind(context: Context, store: HomeworkStore) {
-        val now = LocalDateTime.now(SITE_ZONE)
-        if (now.hour < store.reminderHour) return
-        Tracker.reminders(store.list, now.toLocalDate()).forEach { reminder ->
-            Notifier.reminder(context, reminder)
-            store.edit(reminder.homework.id) { it.copy(reminded = it.reminded + reminder.tag) }
         }
     }
 

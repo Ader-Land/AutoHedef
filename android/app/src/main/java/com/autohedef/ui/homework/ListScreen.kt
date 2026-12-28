@@ -54,13 +54,14 @@ import java.time.format.DateTimeFormatter
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-fun HomeworkScreen(model: HomeworkViewModel, onOpen: (String) -> Unit) {
+fun HomeworkScreen(model: HomeworkViewModel, onReport: () -> Unit, onOpen: (String) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
 
     ScreenScaffold(
         "Ödevler",
         actions = {
             if (state.signedIn) {
+                ActionIcon(R.drawable.ic_report, "Ödev karnesi", onReport)
                 ActionIcon(R.drawable.ic_refresh, "Yenile", model::refresh, enabled = !model.refreshing)
             }
         },

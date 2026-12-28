@@ -10,8 +10,8 @@ android {
         applicationId = "com.autohedef"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.1.1"
+        versionCode = 10
+        versionName = "2.2.0"
     }
     buildTypes {
         // Hata ayıklamaya kapalı dağıtım sürümü; derleyen bilgisayarın yerel anahtarıyla imzalanır.
@@ -35,6 +35,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.21.2")
+    // Yemek menüsü PDF'i. Şifreli PDF açılmadığı için şifreleme kütüphanesi alınmaz.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") { exclude(group = "org.bouncycastle") }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")

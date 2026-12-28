@@ -10,8 +10,8 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import com.autohedef.R
 import com.autohedef.data.DayPlan
+import com.autohedef.domain.EveningSummary
 import com.autohedef.domain.HwChange
-import com.autohedef.domain.Reminder
 import com.autohedef.domain.SITE_ZONE
 import com.autohedef.schedule.Alarms
 import com.autohedef.ui.MainActivity
@@ -31,10 +31,13 @@ object Notifier {
     const val ID_WATCH = 5
     private const val ID_PROBLEM = 6
     private const val ID_UPDATED = 7
+    private const val ID_EVENING = 8
+    private const val ID_SCHEDULE = 9
     private const val HOMEWORK = "homework"
     private const val REMINDER = "reminder"
     private const val WATCH = "watch"
     const val EXTRA_HOMEWORK = "homework"
+    const val EXTRA_TOMORROW = "tomorrow"
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
@@ -54,7 +57,7 @@ object Notifier {
                 NotificationChannel(ERROR, "Giriş hatası", NotificationManager.IMPORTANCE_HIGH),
                 urgent,
                 NotificationChannel(HOMEWORK, "Yeni ödev", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(REMINDER, "Ödev hatırlatma", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(REMINDER, "Akşam özeti", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(WATCH, "Ödev takibi (sabit)", NotificationManager.IMPORTANCE_LOW),
             ),
         )
@@ -102,6 +105,10 @@ object Notifier {
     fun error(context: Context, text: String) =
         manager(context).notify(ID_ERROR, builder(context, ERROR, "Giriş yapılamadı", text).build())
 
+    /** Girişten önceki denetim sorun buldu; başarılı girişte kendiliğinden kalkar. */
+    fun checkProblem(context: Context, text: String) =
+        manager(context).notify(ID_ERROR, builder(context, ERROR, "Bu akşamki giriş riskli", text).build())
+
     fun urgent(context: Context, title: String, text: String) =
         manager(context).notify(ID_URGENT, builder(context, URGENT, title, text).build())
 
@@ -135,9 +142,20 @@ object Notifier {
     fun homeworkImported(context: Context, count: Int) =
         homeworkNotice(context, HOMEWORK, "import", "Ödev takibi başladı", "$count ödev alındı.")
 
-    fun reminder(context: Context, reminder: Reminder) = homeworkNotice(
-        context, REMINDER, "reminder|${reminder.homework.id}", reminder.text,
-        "${reminder.homework.course}: ${reminder.homework.title}",
+    private fun openTomorrow(context: Context) = PendingIntent.getActivity(
+        context, 3, Intent(context, MainActivity::class.java).putExtra(EXTRA_TOMORROW, true),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    fun evening(context: Context, summary: EveningSummary) = manager(context).notify(
+        ID_EVENING,
+        builder(context, REMINDER, summary.title, summary.text).setContentIntent(openTomorrow(context)).build(),
+    )
+
+    fun scheduleChanged(context: Context) = manager(context).notify(
+        ID_SCHEDULE,
+        builder(context, HOMEWORK, "Ders programı değişti", "Yeni programı görmek için dokun.")
+            .setContentIntent(openTomorrow(context)).build(),
     )
 
     fun homeworkProblem(context: Context, text: String) =

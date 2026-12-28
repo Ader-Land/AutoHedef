@@ -91,7 +91,7 @@ class UpdateTest {
     @Test
     fun showsOnlyConnectedSections() {
         assertEquals(listOf(Tab.TODAY, Tab.SETTINGS), tabsFor(hedef = true, school = false))
-        assertEquals(listOf(Tab.HOMEWORK, Tab.SETTINGS), tabsFor(hedef = false, school = true))
-        assertEquals(listOf(Tab.TODAY, Tab.HOMEWORK, Tab.SETTINGS), tabsFor(hedef = true, school = true))
+        assertEquals(listOf(Tab.TOMORROW, Tab.HOMEWORK, Tab.SETTINGS), tabsFor(hedef = false, school = true))
+        assertEquals(listOf(Tab.TODAY, Tab.TOMORROW, Tab.HOMEWORK, Tab.SETTINGS), tabsFor(hedef = true, school = true))
     }
 }

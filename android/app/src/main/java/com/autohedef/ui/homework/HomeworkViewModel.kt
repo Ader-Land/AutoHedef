@@ -11,6 +11,7 @@ import com.autohedef.data.HomeworkStore
 import com.autohedef.domain.Homework
 import com.autohedef.domain.HomeworkQuery
 import com.autohedef.domain.HwState
+import com.autohedef.schedule.Evening
 import com.autohedef.schedule.HomeworkService
 import com.autohedef.schedule.HomeworkSync
 import com.autohedef.ui.errorText
@@ -29,6 +30,7 @@ data class HomeworkState(
     val tracking: Boolean = false,
     val interval: Int = 2,
     val nightSlow: Boolean = true,
+    val evening: Boolean = true,
     val reminderHour: Int = 18,
     val lastCheck: Long = 0,
     val error: String = "",
@@ -68,6 +70,7 @@ class HomeworkViewModel(application: Application) : AndroidViewModel(application
         tracking = store.tracking,
         interval = store.interval,
         nightSlow = store.nightSlow,
+        evening = store.evening,
         reminderHour = store.reminderHour,
         lastCheck = store.lastCheck,
         error = readableMessage(store.error),
@@ -77,20 +80,24 @@ class HomeworkViewModel(application: Application) : AndroidViewModel(application
     fun signIn(username: String, password: String) {
         HomeworkSync.signIn(context, username, password)
         HomeworkService.apply(context)
+        Evening.refresh(context)
     }
 
     fun signOut() {
         store.tracking = false
         HomeworkService.apply(context)
         // Süren bir kontrol varsa bitmesini bekler; arayüzü kilitlemesin.
-        viewModelScope.launch(Dispatchers.IO) { HomeworkSync.signOut(context) }
+        viewModelScope.launch(Dispatchers.IO) {
+            HomeworkSync.signOut(context)
+            Evening.refresh(context)
+        }
     }
 
     fun refresh() {
         if (refreshing) return
         refreshing = true
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { HomeworkSync.sync(context) }
+            withContext(Dispatchers.IO) { HomeworkSync.sync(context, manual = true) }
             refreshing = false
         }
     }
@@ -110,6 +117,12 @@ class HomeworkViewModel(application: Application) : AndroidViewModel(application
 
     fun setReminderHour(hour: Int) {
         store.reminderHour = hour
+        Evening.refresh(context)
+    }
+
+    fun setEvening(on: Boolean) {
+        store.evening = on
+        Evening.refresh(context)
     }
 
     private fun apply(change: () -> Unit) {

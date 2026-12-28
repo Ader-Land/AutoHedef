@@ -3,6 +3,7 @@ package com.autohedef.ui.today
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.autohedef.data.DayPlan
+import com.autohedef.data.SiteCheck
 import com.autohedef.data.Status
 import com.autohedef.domain.SITE_ZONE
 import com.autohedef.domain.Subject
@@ -17,6 +18,8 @@ data class TodayState(
     val today: LocalDate = LocalDate.now(SITE_ZONE),
     /** Sıradaki, henüz girilmemiş gün. */
     val plan: DayPlan? = null,
+    /** Sıradaki gün için yapılan denetim. */
+    val check: SiteCheck? = null,
     val message: String = "",
 )
 
@@ -28,10 +31,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     private fun read(): TodayState {
         val store = controller.store
         val today = LocalDate.now(SITE_ZONE)
+        val plan = store.plans.values.filter { it.date >= today && it.status == Status.PENDING }.minByOrNull { it.date }
         return TodayState(
             enabled = store.enabled,
             today = today,
-            plan = store.plans.values.filter { it.date >= today && it.status == Status.PENDING }.minByOrNull { it.date },
+            plan = plan,
+            check = store.check?.takeIf { it.date == plan?.date },
             message = readableMessage(store.lastMessage),
         )
     }

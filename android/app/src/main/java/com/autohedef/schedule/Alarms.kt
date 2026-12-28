@@ -12,7 +12,7 @@ import com.autohedef.update.Updater
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-enum class AlarmKind { NOTIFY, SUBMIT, RETRY, FINAL, APPROVE, ROLLOVER }
+enum class AlarmKind { NOTIFY, SUBMIT, RETRY, FINAL, APPROVE, ROLLOVER, CHECK, EVENING }
 
 object Alarms {
     private const val DATE = "date"
@@ -35,8 +35,14 @@ object Alarms {
         val manager = context.getSystemService(AlarmManager::class.java)
         val millis = at.toInstant().toEpochMilli()
         val operation = pending(context, kind, date)
-        // Gece yenilemesi saatte görünmesin diye çalar saat alarmı değil.
-        if (kind != AlarmKind.ROLLOVER && canExact(context)) {
+        // Bunlar durum çubuğunda alarm olarak görünmesin.
+        if (kind == AlarmKind.CHECK || kind == AlarmKind.EVENING) {
+            if (canExact(context)) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
+            } else {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
+            }
+        } else if (kind != AlarmKind.ROLLOVER && canExact(context)) {
             val show = PendingIntent.getActivity(
                 context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
             )
@@ -64,6 +70,8 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmKind.SUBMIT, AlarmKind.RETRY -> SubmitWorker.enqueue(context, date)
             AlarmKind.FINAL -> controller.finalWarning(date)
             AlarmKind.APPROVE -> controller.approve(date)
+            AlarmKind.CHECK -> CheckWorker.enqueue(context, date)
+            AlarmKind.EVENING -> Evening.refresh(context)
         }
     }
 }
@@ -77,6 +85,7 @@ class SystemReceiver : BroadcastReceiver() {
             -> {
                 Controller(context).refresh()
                 HomeworkService.apply(context)
+                Evening.refresh(context)
                 if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Updater.consumeInstalled(context)) {
                     Notifier.updated(context)
                 }

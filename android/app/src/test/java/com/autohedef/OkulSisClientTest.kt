@@ -1,8 +1,10 @@
 package com.autohedef
 
+import com.autohedef.domain.Lesson
 import com.autohedef.site.LoginException
 import com.autohedef.site.OkulSisClient
 import com.autohedef.site.SessionExpiredException
+import com.autohedef.site.SiteException
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -12,7 +14,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 
 class OkulSisClientTest {
     private val server = MockWebServer()
@@ -32,6 +36,11 @@ class OkulSisClientTest {
         <div class="spanel"><div class="spanel-b"><p>Birinci satır<br>ikinci satır</p>
         <div class="chips"><a href="/x">soru.pdf</a></div></div></div></div>"""
 
+    private var schedule = """<table><tr><td><table><tr><th>Ders Sırası</th><th>Ders Saati</th><th>Pazartesi</th><th>Salı</th></tr>
+        <tr><td>1</td><td>09:00 - 09:35</td><td><strong>FİZİK</strong><br><span>A.YILMAZ</span></td><td></td></tr>
+        <tr><td>2</td><td>09:45 - 10:20</td><td>&nbsp;</td><td><strong>ATÖLYE</strong><br><span>A.YILMAZ</span><br><span>B.KAYA</span></td></tr>
+        </table></td></tr></table>"""
+
     @Before
     fun start() {
         server.dispatcher = object : Dispatcher() {
@@ -49,6 +58,7 @@ class OkulSisClientTest {
                         postedBody = request.body.readUtf8()
                         html(detail)
                     }
+                    path.startsWith("/_OGR/OGRHaftalik") -> html(schedule)
                     path.startsWith("/_OGR/") -> html(list)
                     else -> html("<input id=\"txtPass\">")
                 }
@@ -60,6 +70,21 @@ class OkulSisClientTest {
 
     @After
     fun stop() = server.shutdown()
+
+    @Test
+    fun readsWeeklySchedule() {
+        assertThrows(SessionExpiredException::class.java) { client.schedule() }
+        client.login("x", "dogru")
+        val week = client.schedule()
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY), week.keys)
+        assertEquals(
+            Lesson(LocalTime.of(9, 0), LocalTime.of(9, 35), "FİZİK", listOf("A.YILMAZ")),
+            week.getValue(DayOfWeek.MONDAY).single(),
+        )
+        assertEquals(listOf("A.YILMAZ", "B.KAYA"), week.getValue(DayOfWeek.TUESDAY).single().teachers)
+        schedule = "yeni tasarım"
+        assertThrows(SiteException::class.java) { client.schedule() }
+    }
 
     @Test
     fun readsListAfterLogin() {

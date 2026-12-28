@@ -32,6 +32,9 @@ class HomeworkStore(context: Context) {
             }.apply()
         }
 
+    /** Şifreyi çözmeden bakar. */
+    val signedIn: Boolean get() = prefs.contains("user")
+
     var tracking: Boolean
         get() = prefs.getBoolean("tracking", false)
         set(value) = prefs.edit().putBoolean("tracking", value).apply()
@@ -47,6 +50,11 @@ class HomeworkStore(context: Context) {
     var reminderHour: Int
         get() = prefs.getInt("reminderHour", 18)
         set(value) = prefs.edit().putInt("reminderHour", value).apply()
+
+    /** Akşam özeti açık mı. */
+    var evening: Boolean
+        get() = prefs.getBoolean("evening", true)
+        set(value) = prefs.edit().putBoolean("evening", value).apply()
 
     var lastCheck: Long
         get() = prefs.getLong("lastCheck", 0)

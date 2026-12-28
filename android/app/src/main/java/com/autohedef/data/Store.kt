@@ -29,6 +29,11 @@ data class DayPlan(
     val status: Status = Status.PENDING,
 )
 
+/** Girişten önceki denetimin saklanan sonucu. */
+enum class CheckState { READY, RETRYING, PROBLEM }
+
+data class SiteCheck(val date: LocalDate, val state: CheckState, val time: LocalTime, val text: String = "")
+
 data class Account(val username: String, val password: String, val studentId: String)
 
 class Store(context: Context) {
@@ -45,6 +50,22 @@ class Store(context: Context) {
     var lastMessage: String
         get() = prefs.getString("message", "") ?: ""
         set(value) = prefs.edit().putString("message", value).apply()
+
+    var check: SiteCheck?
+        get() {
+            val json = JSONObject(prefs.getString("check", null) ?: return null)
+            return SiteCheck(
+                LocalDate.parse(json.getString("date")), CheckState.valueOf(json.getString("state")),
+                LocalTime.parse(json.getString("time")), json.getString("text"),
+            )
+        }
+        set(value) {
+            val json = value?.let {
+                JSONObject().put("date", it.date.toString()).put("state", it.state.name)
+                    .put("time", it.time.toString()).put("text", it.text)
+            }
+            prefs.edit().putString("check", json?.toString()).apply()
+        }
 
     var account: Account?
         get() {

@@ -23,8 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autohedef.R
+import com.autohedef.data.CheckState
 import com.autohedef.domain.Homework
 import com.autohedef.domain.Subject
+import com.autohedef.ui.components.ErrorBanner
 import com.autohedef.ui.components.Group
 import com.autohedef.ui.components.Message
 import com.autohedef.ui.components.ScreenScaffold
@@ -75,12 +77,21 @@ fun TodayScreen(
 
             if (state.enabled && plan != null) {
                 SectionTitle(if (plan.date == state.today) "Bu akşam" else "Sıradaki giriş")
+                val check = state.check
+                if (check?.state == CheckState.PROBLEM) ErrorBanner(check.text)
                 Group {
                     ListItem(
                         headlineContent = {
                             Text(plan.time.format(CLOCK), style = MaterialTheme.typography.displaySmall.tabular())
                         },
-                        supportingContent = { Text("${plan.date.format(LONG_DAY)} · siteye giriş saati") },
+                        supportingContent = {
+                            val status = when (check?.state) {
+                                CheckState.READY -> "\nSite ${check.time.format(CLOCK)} denetiminde girişe hazırdı."
+                                CheckState.RETRYING -> "\nSiteye ulaşılamadı, yeniden denenecek."
+                                else -> ""
+                            }
+                            Text("${plan.date.format(LONG_DAY)} · siteye giriş saati$status")
+                        },
                         colors = clearListItemColors(),
                     )
                     Subject.entries.filter { (plan.values[it] ?: 0) > 0 }.forEach { subject ->

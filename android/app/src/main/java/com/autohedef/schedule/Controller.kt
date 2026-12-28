@@ -2,7 +2,9 @@ package com.autohedef.schedule
 
 import android.content.Context
 import com.autohedef.data.Account
+import com.autohedef.data.CheckState
 import com.autohedef.data.DayPlan
+import com.autohedef.data.SiteCheck
 import com.autohedef.data.Status
 import com.autohedef.data.Store
 import com.autohedef.domain.Planner
@@ -11,8 +13,11 @@ import com.autohedef.domain.Settings
 import com.autohedef.domain.Subject
 import com.autohedef.notify.Notifier
 import com.autohedef.site.HedefClient
+import com.autohedef.site.Inspection
 import com.autohedef.site.LoginException
 import com.autohedef.site.SubmitResult
+import com.autohedef.site.inspect
+import com.autohedef.site.nextInspection
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -45,7 +50,10 @@ class Controller(context: Context) {
     /** Duruma bakıp sıradaki bildirimi ve alarmları kurar. Defalarca çağrılabilir. */
     fun refresh(): Unit = synchronized(lock) {
         if (!store.enabled || store.account == null) {
-            Alarms.cancel(context, AlarmKind.NOTIFY, AlarmKind.SUBMIT, AlarmKind.RETRY, AlarmKind.FINAL, AlarmKind.ROLLOVER)
+            Alarms.cancel(
+                context, AlarmKind.NOTIFY, AlarmKind.SUBMIT, AlarmKind.RETRY, AlarmKind.FINAL, AlarmKind.ROLLOVER,
+                AlarmKind.CHECK,
+            )
             return
         }
         val today = today()
@@ -73,8 +81,13 @@ class Controller(context: Context) {
                 store.save(plan.copy(notified = true))
             }
         }
+        val submitAt = target.at(plan.time)
+        val check = store.check?.takeIf { it.date == target }
+        if (now >= notifyAt && now < submitAt && (check == null || check.state == CheckState.RETRYING)) {
+            CheckWorker.enqueue(context, target)
+        }
         val soon = now.plusSeconds(20)
-        Alarms.set(context, AlarmKind.SUBMIT, target, maxOf(target.at(plan.time), soon))
+        Alarms.set(context, AlarmKind.SUBMIT, target, maxOf(submitAt, soon))
         val last = target.at(FINAL_WARNING)
         if (last > now) Alarms.set(context, AlarmKind.FINAL, target, last)
     }
@@ -118,6 +131,7 @@ class Controller(context: Context) {
 
     fun signIn(account: Account, settings: Settings): Unit = synchronized(lock) {
         store.account = account
+        store.check = null
         store.settings = settings
         store.plans = emptyMap()
         store.lastDone = emptyMap()
@@ -128,6 +142,7 @@ class Controller(context: Context) {
         setEnabled(false)
         store.account = null
         store.plans = emptyMap()
+        store.check = null
         store.lastMessage = ""
     }
 
@@ -173,12 +188,53 @@ class Controller(context: Context) {
         }
     }
 
+    /** Girişten önce siteye bakar; hiçbir kayıt göndermez. Ağ işlemi yapar. */
+    fun check(date: LocalDate) {
+        val (account, plan) = synchronized(lock) {
+            val account = store.account ?: return
+            val plan = store.plans[date] ?: return
+            if (!store.enabled || date != today() || plan.status != Status.PENDING) return
+            account to plan
+        }
+        val result = HedefClient().inspect(account.username, account.password, date)
+        synchronized(lock) {
+            if (!store.enabled || store.plans[date]?.status != Status.PENDING) return
+            val now = now()
+            fun save(state: CheckState, text: String = "") {
+                store.check = SiteCheck(date, state, now.toLocalTime().withNano(0), text)
+            }
+            fun problem(text: String) {
+                save(CheckState.PROBLEM, text)
+                Notifier.checkProblem(context, text)
+            }
+            when (result) {
+                Inspection.Ready -> save(CheckState.READY)
+                is Inspection.Recorded -> {
+                    save(CheckState.READY)
+                    finish(date, result.values, "Bugün zaten girilmiş", "${format(date)} için sitedeki kayda dokunulmadı.")
+                }
+                is Inspection.Changed -> problem("${result.reason} Bu akşam kaydı siteden elle gir.")
+                // Yeniden denenmez: yanlış şifre hesabı kilitletebilir.
+                is Inspection.BadLogin -> problem("${result.reason} Ayarlar'dan çıkıp yeniden giriş yap ya da kaydı elle gir.")
+                is Inspection.Unreachable -> {
+                    val next = nextInspection(now, date.at(plan.time))
+                    if (next == null) {
+                        problem("Siteye ulaşılamıyor. Giriş saatinde yeniden denenecek; olmazsa elle girmen gerekebilir.")
+                    } else {
+                        save(CheckState.RETRYING, result.reason)
+                        Alarms.set(context, AlarmKind.CHECK, date, next)
+                    }
+                }
+            }
+        }
+    }
+
     private fun finish(date: LocalDate, values: Map<Subject, Int>, title: String, text: String) = synchronized(lock) {
-        val plan = store.plans[date] ?: return
+        val plan = store.plans[date]?.takeIf { it.status == Status.PENDING } ?: return
         store.lastDone = store.lastDone + values.filterValues { it > 0 }.mapValues { date }
         store.save(plan.copy(values = values, status = Status.DONE))
         store.lastMessage = "$title. $text"
-        Alarms.cancel(context, AlarmKind.RETRY, AlarmKind.FINAL)
+        Alarms.cancel(context, AlarmKind.RETRY, AlarmKind.FINAL, AlarmKind.CHECK)
         Notifier.success(context, title, text)
         // Yarının önerisi güncel sayaçlarla üretilsin.
         store.plans = store.plans.filterKeys { it <= date }

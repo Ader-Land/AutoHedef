@@ -20,6 +20,9 @@ open class SiteException(message: String) : IOException(message)
 
 class LoginException(message: String) : SiteException(message)
 
+/** Sayfa geldi ama beklenen yapıda değil; yeniden denemek düzeltmez. */
+class SiteChangedException(message: String) : SiteException(message)
+
 data class DailyForm(
     val action: HttpUrl,
     val fields: Map<String, String>,
@@ -75,14 +78,14 @@ class HedefClient(baseUrl: String = "https://mentor.asotek.k12.tr") {
         cookies.clear()
         val page = get(url("/giris"))
         val token = page.doc.selectFirst("input[name=_token]")?.attr("value")
-            ?: throw SiteException("Giriş sayfası beklenenden farklı.")
+            ?: throw SiteChangedException("Giriş sayfası beklenenden farklı.")
         val body = FormBody.Builder().add("_token", token).add("username", username).add("password", password).build()
         val result = execute(Request.Builder().url(url("/giris")).post(body).build())
         val path = result.url.encodedPath
         STUDENT_PATH.find(path)?.let { return it.groupValues[1] }
         // Giriş sayfasında kaldıysak bilgiler yanlıştır; başka bir sayfaysa site değişmiştir.
         if (path.startsWith("/giris")) throw LoginException("Giriş başarısız. Okul numarası ve şifreyi kontrol et.")
-        throw SiteException("Girişten sonra beklenmeyen sayfa açıldı. Site değişmiş olabilir.")
+        throw SiteChangedException("Girişten sonra beklenmeyen sayfa açıldı. Site değişmiş olabilir.")
     }
 
     private fun dailyUrl(studentId: String) = url("/ogrenciler/$studentId?tab=gunluk")
@@ -90,16 +93,16 @@ class HedefClient(baseUrl: String = "https://mentor.asotek.k12.tr") {
     fun fetchDaily(studentId: String): DailyForm {
         val doc = get(dailyUrl(studentId)).doc
         val form = doc.selectFirst("form[action$=/gunluk]")
-            ?: throw SiteException("Günlük kayıt formu bulunamadı.")
+            ?: throw SiteChangedException("Günlük kayıt formu bulunamadı.")
         val action = form.absUrl("action").toHttpUrl()
-        if (action.host != base.host || action.scheme != base.scheme) throw SiteException("Form adresi beklenenden farklı.")
+        if (action.host != base.host || action.scheme != base.scheme) throw SiteChangedException("Form adresi beklenenden farklı.")
         val fields = linkedMapOf<String, String>()
         form.select("input[name]").forEach { fields[it.attr("name")] = it.attr("value") }
         form.select("textarea[name]").forEach { fields[it.attr("name")] = it.wholeText().trim() }
         val missing = Subject.entries.filter { it.key !in fields }
-        if (missing.isNotEmpty()) throw SiteException("Formda alan eksik: ${missing.joinToString { it.label }}")
+        if (missing.isNotEmpty()) throw SiteChangedException("Formda alan eksik: ${missing.joinToString { it.label }}")
         val date = fields["entry_date"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            ?: throw SiteException("Formda tarih yok.")
+            ?: throw SiteChangedException("Formda tarih yok.")
         return DailyForm(action, fields, date, parseHistory(doc))
     }
 

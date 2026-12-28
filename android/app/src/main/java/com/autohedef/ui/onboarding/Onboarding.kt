@@ -104,9 +104,19 @@ private fun pages(hedef: Boolean, school: Boolean) = listOfNotNull(
             "Bildirim saatinde o günün önerilen sayıları gelir; onaylayabilir ya da düzenleyebilirsin.",
             "Belirlediğin aralıkta rastgele bir dakikada siteye girilir. Onay vermezsen önerilen sayılar girilir.",
             "O güne sitede kayıt ya da not varsa dokunulmaz.",
+            "Bildirim saatinde site denetlenir; bir sorun varsa giriş saatinden önce haber verilir.",
             "Otomatik girişi Bugün ekranından sen açarsın.",
         ),
     ).takeIf { hedef },
+    Page(
+        "Yarın",
+        listOf(
+            "Yarın ekranı sıradaki okul gününün derslerini, yemeğini ve teslim edilecek ödevlerini gösterir.",
+            "Ders programı günde bir kez kendiliğinden yenilenir.",
+            "Yemek listesini ayda bir sen eklersin; Yarın ekranındaki çatal bıçak simgesi adımları resimleriyle gösterir.",
+            "Akşam özeti bunları tek bildirimde gönderir; saatini Ayarlar'dan seçersin.",
+        ),
+    ).takeIf { school },
     Page(
         "Ödevler",
         listOf(

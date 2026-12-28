@@ -1,7 +1,9 @@
 package com.autohedef.site
 
 import com.autohedef.domain.HwDetail
+import com.autohedef.domain.Lesson
 import com.autohedef.domain.SiteHomework
+import com.autohedef.domain.Timetable
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
@@ -15,7 +17,9 @@ import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
@@ -75,11 +79,17 @@ class OkulSisClient(baseUrl: String = "https://asoteknikkoleji.bilsa.com.tr") {
         if (target.host == base.host) execute(Request.Builder().url(target).build())
     }
 
-    private fun listPage(): Page {
-        val page = get(LIST_PATH)
+    /** Oturum gerektiren sayfa; oturum kapanmışsa site giriş sayfasını gösterir. */
+    private fun member(path: String): Page {
+        val page = get(path)
         if (page.url.encodedPath.contains("login", ignoreCase = true) || page.doc.selectFirst("#txtPass") != null) {
             throw SessionExpiredException()
         }
+        return page
+    }
+
+    private fun listPage(): Page {
+        val page = member(LIST_PATH)
         if (page.doc.selectFirst("a.split-item, .split-detail") == null) {
             throw SiteException("Ödev listesi bulunamadı. OkulSis'te giriş adımı bekliyor olabilir.")
         }
@@ -105,6 +115,31 @@ class OkulSisClient(baseUrl: String = "https://asoteknikkoleji.bilsa.com.tr") {
         val parsed = items.mapNotNull(::parse)
         if (parsed.size != items.size) throw SiteException("Ödev listesi beklenenden farklı.")
         return parsed
+    }
+
+    /** Haftalık ders programı. Program boşsa boş döner. */
+    fun schedule(): Timetable {
+        val table = member(SCHEDULE_PATH).doc.select("table").firstOrNull { table ->
+            table.selectFirst("table table") == null && table.select("th").any { it.text().trim() == "Ders Saati" }
+        } ?: throw SiteException("Ders programı bulunamadı.")
+        val headers = table.select("th").map { it.text().trim() }
+        val timeColumn = headers.indexOf("Ders Saati")
+        val lessons = table.select("tr").flatMap { row ->
+            val cells = row.select("> td")
+            val times = cells.getOrNull(timeColumn)?.text()?.split("-")?.map { part ->
+                runCatching { LocalTime.parse(part.trim()) }.getOrNull()
+            } ?: return@flatMap emptyList()
+            val start = times.getOrNull(0)
+            val end = times.getOrNull(1)
+            if (start == null || end == null) throw SiteException("Ders programı beklenenden farklı.")
+            cells.mapIndexedNotNull { i, cell ->
+                val day = DAYS[headers.getOrNull(i)] ?: return@mapIndexedNotNull null
+                val course = cell.select("strong").map { it.text().trim() }.filter { it.isNotEmpty() }.joinToString(" / ")
+                val teachers = cell.select("span").map { it.text().trim() }.filter { it.isNotEmpty() }
+                if (course.isEmpty()) null else day to Lesson(start, end, course, teachers)
+            }
+        }
+        return lessons.groupBy({ it.first }, { it.second })
     }
 
     /** Ödevi sitede açar; bu, öğretmene "Görüldü" olarak yansır. */
@@ -139,6 +174,12 @@ class OkulSisClient(baseUrl: String = "https://asoteknikkoleji.bilsa.com.tr") {
 
     private companion object {
         const val LIST_PATH = "/_OGR/OGROdevlerim.aspx"
+        const val SCHEDULE_PATH = "/_OGR/OGRHaftalikDersProgrami.aspx"
+        val DAYS = mapOf(
+            "Pazartesi" to DayOfWeek.MONDAY, "Salı" to DayOfWeek.TUESDAY, "Çarşamba" to DayOfWeek.WEDNESDAY,
+            "Perşembe" to DayOfWeek.THURSDAY, "Cuma" to DayOfWeek.FRIDAY, "Cumartesi" to DayOfWeek.SATURDAY,
+            "Pazar" to DayOfWeek.SUNDAY,
+        )
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }
 }

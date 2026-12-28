@@ -87,7 +87,13 @@ fun SettingsScreen(
                     listOf(1 to "1 dakikada bir", 2 to "2 dakikada bir"),
                 ) { homework.setInterval(it) }
                 SwitchRow("Gece yavaşlat", state.nightSlow, { homework.setNightSlow(it) }, "00.00–07.00 arası 30 dakikada bir")
-                ChoiceRow("Hatırlatma saati", "${state.reminderHour}.00", (7..22).map { it to "$it.00" }) {
+
+                SectionTitle("Akşam özeti")
+                SwitchRow(
+                    "Yarının özetini gönder", state.evening, { homework.setEvening(it) },
+                    "Dersler, yemek ve teslim edilecek ödevler tek bildirimde gelir.",
+                )
+                ChoiceRow("Özet saati", "${state.reminderHour}.00", (7..22).map { it to "$it.00" }) {
                     homework.setReminderHour(it)
                 }
             }
@@ -107,7 +113,7 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { leavingSchool = true },
                 )
             } else {
-                LinkRow("OkulSis'e giriş yap", "Ödev takibi için", onSchoolLogin)
+                LinkRow("OkulSis'e giriş yap", "Ödevler, ders programı ve yemek menüsü için", onSchoolLogin)
             }
 
             SectionTitle("Telefon")
@@ -129,7 +135,7 @@ fun SettingsScreen(
     if (leavingSchool) {
         ConfirmDialog(
             "OkulSis'ten çıkılsın mı?",
-            "Ödev takibi durur; tüm ödevlerin ve verdiğin durumlar bu telefondan silinir. Geri alınamaz.",
+            "Ödev takibi durur; ödevlerin, verdiğin durumlar, ders programı ve yemek menüsü bu telefondan silinir. Geri alınamaz.",
             "Çık ve sil", homework::signOut, { leavingSchool = false },
         )
     }
